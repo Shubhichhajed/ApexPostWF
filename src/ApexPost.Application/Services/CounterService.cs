@@ -134,39 +134,74 @@ public sealed class CounterService(
     public async Task<CounterTransaction> VoidAsync(string transactionId, string staffId, string reason, CancellationToken cancellationToken = default) => await ChangePaidTransactionAsync(transactionId, staffId, reason, false, cancellationToken);
     public async Task<CounterTransaction> RefundAsync(string transactionId, string staffId, string reason, CancellationToken cancellationToken = default) => await ChangePaidTransactionAsync(transactionId, staffId, reason, true, cancellationToken);
 
+    /// <summary>
+    /// Void or refund a paid transaction. Week 6 (QUALITY-REPORT.md): this method had a cognitive complexity of
+    /// about 17 (Sonar S3776, threshold 15). The rules are unchanged; each step now lives in its own method.
+    /// </summary>
     private async Task<CounterTransaction> ChangePaidTransactionAsync(string transactionId, string staffId, string reason, bool refund, CancellationToken cancellationToken)
     {
         var staff = await staffRepository.GetByIdAsync(staffId, cancellationToken) ?? throw new KeyNotFoundException("Staff member was not found.");
         var transaction = await RequiredTransaction(transactionId, cancellationToken);
-        if (staff.Status != StaffStatus.Active) throw new DomainException("Inactive staff cannot process transactions.");
-        if (staff.Role != StaffRole.Administrator && !string.Equals(staff.HomeBranchCode, transaction.BranchCode, StringComparison.OrdinalIgnoreCase)) throw new DomainException("Staff can only process transactions for their assigned branch.");
-        BusinessRules.EnsureManager(staff, reason);
+        EnsureCanChangePaidTransaction(staff, transaction, reason);
         if (refund) transaction.Refund(reason); else transaction.Void(reason);
+
         // Paid retail inventory is returned exactly once because only Paid transactions can enter this path.
+        var stockItems = await ReturnRetailStockAsync(transaction, cancellationToken);
+        await transactions.UpdateAsync(transaction, cancellationToken);
+        await CancelMoneyOrdersAsync(transaction.Id, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        RaiseLowStockNotifications(transaction, stockItems);
+        if (refund) notifications.RaiseTransactionRefunded(transaction); else notifications.RaiseTransactionVoided(transaction);
+        return transaction;
+    }
+
+    /// <summary>Active staff, own branch (administrators excepted), manager role and a reason, checked in that order.</summary>
+    private static void EnsureCanChangePaidTransaction(Staff staff, CounterTransaction transaction, string reason)
+    {
+        if (staff.Status != StaffStatus.Active) throw new DomainException("Inactive staff cannot process transactions.");
+        var isOtherBranch = staff.Role != StaffRole.Administrator
+            && !string.Equals(staff.HomeBranchCode, transaction.BranchCode, StringComparison.OrdinalIgnoreCase);
+        if (isOtherBranch) throw new DomainException("Staff can only process transactions for their assigned branch.");
+        BusinessRules.EnsureManager(staff, reason);
+    }
+
+    private async Task<IReadOnlyList<StockItem>> ReturnRetailStockAsync(CounterTransaction transaction, CancellationToken cancellationToken)
+    {
         var stockItems = await stock.GetByBranchAsync(transaction.BranchCode, cancellationToken);
-        var returnedQuantities = transaction.Lines.Where(x => x.Kind == LineKind.RetailProduct && !string.IsNullOrWhiteSpace(x.Sku))
-            .GroupBy(x => x.Sku!, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new { Sku = group.Key, Quantity = group.Sum(line => line.Quantity) })
-            .OrderBy(group => group.Sku, StringComparer.Ordinal);
-        foreach (var returned in returnedQuantities)
+        foreach (var (sku, quantity) in ReturnedQuantities(transaction))
         {
-            var stockItem = stockItems.FirstOrDefault(x => x.BranchCode == transaction.BranchCode && x.Sku == returned.Sku)
-                ?? throw new DomainException($"Stock record for {returned.Sku} was not found.");
-            stockItem.Adjust(returned.Quantity);
+            var stockItem = stockItems.FirstOrDefault(x => x.BranchCode == transaction.BranchCode && x.Sku == sku)
+                ?? throw new DomainException($"Stock record for {sku} was not found.");
+            stockItem.Adjust(quantity);
             await stock.UpdateAsync(stockItem, cancellationToken);
         }
-        await transactions.UpdateAsync(transaction, cancellationToken);
-        foreach (var order in await moneyOrders.GetByTransactionAsync(transaction.Id, cancellationToken))
+        return stockItems;
+    }
+
+    /// <summary>Retail quantities per SKU, in a stable order so stock rows are always updated in the same order.</summary>
+    private static IEnumerable<(string Sku, int Quantity)> ReturnedQuantities(CounterTransaction transaction) =>
+        transaction.Lines.Where(x => x.Kind == LineKind.RetailProduct && !string.IsNullOrWhiteSpace(x.Sku))
+            .GroupBy(x => x.Sku!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => (Sku: group.Key, Quantity: group.Sum(line => line.Quantity)))
+            .OrderBy(group => group.Sku, StringComparer.Ordinal);
+
+    private async Task CancelMoneyOrdersAsync(string transactionId, CancellationToken cancellationToken)
+    {
+        var activeOrders = (await moneyOrders.GetByTransactionAsync(transactionId, cancellationToken))
+            .Where(order => order.Status != MoneyOrderStatus.Cancelled);
+        foreach (var order in activeOrders)
         {
-            if (order.Status == MoneyOrderStatus.Cancelled) continue;
             order.Status = MoneyOrderStatus.Cancelled;
             await moneyOrders.UpdateAsync(order, cancellationToken);
         }
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        foreach (var stockItem in stockItems.Where(x => x.BranchCode == transaction.BranchCode && transaction.Lines.Any(line => line.Sku == x.Sku)))
-            if (lowStockRule.IsLow(stockItem)) notifications.RaiseStockLow(stockItem);
-        if (refund) notifications.RaiseTransactionRefunded(transaction); else notifications.RaiseTransactionVoided(transaction);
-        return transaction;
+    }
+
+    private void RaiseLowStockNotifications(CounterTransaction transaction, IEnumerable<StockItem> stockItems)
+    {
+        var touched = stockItems.Where(x => x.BranchCode == transaction.BranchCode && transaction.Lines.Any(line => line.Sku == x.Sku));
+        foreach (var stockItem in touched.Where(item => lowStockRule.IsLow(item)))
+            notifications.RaiseStockLow(stockItem);
     }
 
     private async Task EnsureTransactionCanProcessAsync(CounterTransaction transaction, string actorStaffId, CancellationToken token)

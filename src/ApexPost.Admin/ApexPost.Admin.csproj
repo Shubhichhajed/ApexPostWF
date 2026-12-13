@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Week 6 Part B: ApexPost Admin panel. Blazor Web App, interactive server rendering.
+    Frontend only: every read and write goes through ApexPost.Api using the NSwag-generated typed client
+    (ApexPost.Client). There is no reference to Infrastructure or EF Core, so direct database access is impossible.
+  -->
+  <PropertyGroup>
+    <RootNamespace>ApexPost.Admin</RootNamespace>
+    <UserSecretsId>ApexPost.Admin-Local-Development</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ApexPost.Client/ApexPost.Client.csproj" />
+    <ProjectReference Include="../ApexPost.Observability/ApexPost.Observability.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ApexPost.Admin.Tests" />
+  </ItemGroup>
+</Project>

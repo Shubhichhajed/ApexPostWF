@@ -1,0 +1,102 @@
+@* Shared create/edit form. Client-side rules come from ShipmentFormModel's data annotations; the API's own
+   validation errors are shown against the same fields through ServerValidation. *@
+<EditForm Model="Model" OnValidSubmit="OnValidSubmit" class="form" FormName="@FormName">
+    <DataAnnotationsValidator />
+    <ServerValidation @ref="_serverValidation" />
+
+    <fieldset disabled="@Busy">
+        <div class="grid-2">
+            <div class="field">
+                <label for="tracking">Tracking number</label>
+                @if (IsCreate)
+                {
+                    <InputText id="tracking" class="input" @bind-Value="Model.TrackingNumber" placeholder="APX-12345678" autocomplete="off" />
+                    <ValidationMessage For="() => Model.TrackingNumber" />
+                }
+                else
+                {
+                    <input id="tracking" class="input" value="@Model.TrackingNumber" readonly />
+                    <small class="muted">Tracking numbers cannot be changed.</small>
+                }
+            </div>
+            <div class="field">
+                <label for="weight">Weight (kg)</label>
+                <InputNumber id="weight" class="input" @bind-Value="Model.Weight" step="0.1" min="0.1" max="70" />
+                <ValidationMessage For="() => Model.Weight" />
+            </div>
+        </div>
+
+        <h3>Recipient</h3>
+        <div class="grid-2">
+            <div class="field">
+                <label for="name">Name</label>
+                <InputText id="name" class="input" @bind-Value="Model.RecipientName" autocomplete="off" />
+                <ValidationMessage For="() => Model.RecipientName" />
+            </div>
+            <div class="field">
+                <label for="phone">Phone</label>
+                <InputText id="phone" class="input" @bind-Value="Model.RecipientPhone" placeholder="+44 20 7946 0958" autocomplete="off" />
+                <ValidationMessage For="() => Model.RecipientPhone" />
+            </div>
+            <div class="field span-2">
+                <label for="address">Address</label>
+                <InputText id="address" class="input" @bind-Value="Model.RecipientAddress" autocomplete="off" />
+                <ValidationMessage For="() => Model.RecipientAddress" />
+            </div>
+            <div class="field">
+                <label for="city">City</label>
+                <InputText id="city" class="input" @bind-Value="Model.RecipientCity" autocomplete="off" />
+                <ValidationMessage For="() => Model.RecipientCity" />
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="notes">Notes <span class="muted">(optional)</span></label>
+            <InputTextArea id="notes" class="input" rows="3" @bind-Value="Model.Notes" />
+            <ValidationMessage For="() => Model.Notes" />
+        </div>
+    </fieldset>
+
+    @if (_unmatched.Count > 0)
+    {
+        <ul class="validation-errors">
+            @foreach (var message in _unmatched)
+            {
+                <li>@message</li>
+            }
+        </ul>
+    }
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary" disabled="@Busy">
+            @(Busy ? "Saving…" : SubmitLabel)
+        </button>
+        <a class="btn btn-ghost" href="@CancelHref">Cancel</a>
+        @if (ReadOnly)
+        {
+            <span class="muted small">Your role is read-only: the API will refuse this change (403).</span>
+        }
+    </div>
+</EditForm>
+
+@code {
+    private ServerValidation? _serverValidation;
+    private IReadOnlyList<string> _unmatched = [];
+
+    [Parameter, EditorRequired] public ShipmentFormModel Model { get; set; } = default!;
+    [Parameter] public bool IsCreate { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public string SubmitLabel { get; set; } = "Save";
+    [Parameter] public string CancelHref { get; set; } = "shipments";
+    [Parameter] public string FormName { get; set; } = "shipment";
+    [Parameter] public EventCallback OnValidSubmit { get; set; }
+
+    /// <summary>Shows ValidationProblemDetails errors next to their fields.</summary>
+    public void ShowServerErrors(ApiError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        _unmatched = _serverValidation?.Display(error.FieldErrors) ?? error.FieldErrors.SelectMany(e => e.Value).ToList();
+        StateHasChanged();
+    }
+}

@@ -99,9 +99,10 @@ public sealed class ShipmentsV2Controller(IShipmentService shipmentService) : Co
     }
 
     /// <summary>Moves a shipment to its next status (Created, PickedUp, InTransit, OutForDelivery, Delivered or Failed).</summary>
+    /// <remarks>Couriers, and since Week 6 admins (corrections from the admin panel). Transitions are still enforced.</remarks>
     [HttpPatch("{trackingNumber:trackingNumber}/status", Name = "UpdateShipmentStatusV2")]
     [Consumes("application/json")]
-    [Authorize(Roles = ApiRoles.Courier)]
+    [Authorize(Roles = ApiRoles.Courier + "," + ApiRoles.Admin)]
     [ProducesResponseType(typeof(ShipmentResponseV2), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -163,6 +164,7 @@ public sealed class ShipmentsV2Controller(IShipmentService shipmentService) : Co
     }
 
     /// <summary>Returns the scan history for a shipment, newest first.</summary>
+    /// <remarks>Admin and Manager tokens see every scan; a Courier token sees only scans carrying its own courierId.</remarks>
     [HttpGet("{trackingNumber:trackingNumber}/scans", Name = "GetScanHistoryV2")]
     [Authorize]
     [ProducesResponseType(typeof(ScanHistoryResponse), StatusCodes.Status200OK)]
@@ -174,6 +176,7 @@ public sealed class ShipmentsV2Controller(IShipmentService shipmentService) : Co
     public async Task<IActionResult> GetScanHistory(string trackingNumber, CancellationToken cancellationToken)
     {
         var scans = await shipmentService.GetScansAsync(trackingNumber, cancellationToken);
-        return Ok(ShipmentResponseMapper.ToScanHistory(trackingNumber, scans));
+        // Week 6 (SECURITY-FINDINGS.md, B-03): a courier sees only the scans recorded under their own courierId.
+        return Ok(ShipmentResponseMapper.ToScanHistory(trackingNumber, ScanVisibility.VisibleTo(User, scans)));
     }
 }

@@ -17,8 +17,13 @@
 | `tests/ApexPost.IntegrationTests` | Integration tests: Week 3 MVC pipeline and EF Core repositories against SQL Server; Couchbase Lite repository against a real embedded database. |
 | `tests/ApexPost.Api.IntegrationTests` | API end to end with `WebApplicationFactory`, a throw-away SQL Server database and a test authentication scheme. |
 | `tests/ApexPost.Specs` | BDD scenarios (Gherkin + Reqnroll): shipment creation, offline scan sync, status lifecycle. |
+| `src/ApexPost.Admin` | **Week 6 Part B.** Blazor admin panel (interactive server) over the API, using the generated client. |
+| `src/ApexPost.Observability` | **Week 6 A5.** Shared Serilog configuration, enrichers, sensitive-data masking, OpenTelemetry / Application Insights. |
+| `tests/ApexPost.Admin.Tests` | **Week 6.** Unit tests for the admin panel (error mapping, session expiry, redirects, form rules). |
 
 > **Part D-II note:** following the trainer's guidance for this cohort, the courier "mobile app" is delivered as a .NET console client (`ApexPost.Courier`) instead of a .NET MAUI app. It uses the same pieces the MAUI app would (see the mapping table in [RESILIENCE.md](RESILIENCE.md#maui-to-console-mapping)).
+
+Week 6 documents: [QUALITY-REPORT.md](QUALITY-REPORT.md) · [SECURITY-FINDINGS.md](SECURITY-FINDINGS.md) · [DEBUGGING-LOG.md](DEBUGGING-LOG.md) · [OBSERVABILITY.md](OBSERVABILITY.md) · [MOBILE-SECURITY.md](MOBILE-SECURITY.md) · [ADMIN-PANEL.md](ADMIN-PANEL.md) · screenshots in [docs/week6](docs/week6/)
 
 Other documents: [API-NOTES.md](API-NOTES.md) · [VERSIONING.md](VERSIONING.md) · [SECURITY.md](SECURITY.md) · [RESILIENCE.md](RESILIENCE.md) · [OFFLINE-DESIGN.md](OFFLINE-DESIGN.md) · [TESTING-STRATEGY.md](TESTING-STRATEGY.md) · [TDD-LOG.md](TDD-LOG.md) · [COPILOT-LOG.md](COPILOT-LOG.md) · [DESIGN.md](DESIGN.md) · [docs/adr](docs/adr/)
 
@@ -200,3 +205,74 @@ Idempotent schema script: `dotnet ef migrations script --idempotent --project sr
 ## 8. Git workflow
 
 Work is organised as `week4-partA`, `week4-partB`, `week4-partC` and `week4-partD` feature branches, each merged into `main` through a pull request. No secrets are tracked: `.gitignore` excludes `secrets.json`, local databases and build output.
+
+---
+
+## 9. Week 6 — security, quality, observability and the admin panel
+
+Branch `week6-security-admin` (merged into `master`). The deliberately vulnerable SAST demo lives only on `week6-vuln-demo`, which is never merged.
+
+### 9.1 Admin panel (Part B)
+
+The admin panel signs in through the API (`POST /api/v2/auth/login`) with the Week 3 staff accounts: **Administrator** → full access, **Branch manager** → read-only (the API answers 403 to changes). Other roles are refused.
+
+```powershell
+# 1. API secrets (section 2) and the staff passwords used by the Week 3 seeder (section 7), e.g.
+dotnet user-secrets set "DemoPasswords:Administrator" "<password>" --project src/ApexPost.Web
+dotnet user-secrets set "DemoPasswords:BranchManager" "<password>" --project src/ApexPost.Web
+dotnet run --project src/ApexPost.Web          # once, so the seeder creates/hashes the staff accounts
+
+# 2. API
+dotnet run --project src/ApexPost.Api --launch-profile ApexPost.Api            # https://localhost:7001
+
+# 3. Admin panel (second terminal)
+dotnet run --project src/ApexPost.Admin --launch-profile ApexPost.Admin        # https://localhost:7101
+```
+
+Sign in as `administrator4@apexpost.local` (or `branchmanager2@apexpost.local` for read-only) with the password you set. The API address is `ApexApi:BaseUrl` in `src/ApexPost.Admin/appsettings.json` (HTTPS only). The panel has no database connection string and no reference to Infrastructure: everything goes through the API. Design decisions: [ADMIN-PANEL.md](ADMIN-PANEL.md).
+
+### 9.2 Logging and telemetry (A5)
+
+```powershell
+docker compose -f docker-compose.week6.yml up -d seq jaeger      # Seq http://localhost:5341, Jaeger http://localhost:16686
+$env:OpenTelemetry__OtlpEndpoint = "http://localhost:4317"        # local traces/metrics
+# or Application Insights (never in a file):
+dotnet user-secrets set "APPLICATIONINSIGHTS_CONNECTION_STRING" "<connection string>" --project src/ApexPost.Api
+dotnet user-secrets set "APPLICATIONINSIGHTS_CONNECTION_STRING" "<connection string>" --project src/ApexPost.Admin
+```
+
+Logs: console + `logs/*.json` (git-ignored) + Seq in Development. Conventions and what is never logged: [OBSERVABILITY.md](OBSERVABILITY.md).
+
+### 9.3 Quality and security scans (A1–A3)
+
+```powershell
+docker compose -f docker-compose.week6.yml up -d sonarqube        # http://localhost:9000
+$env:SONAR_TOKEN = "<token>"                                       # never committed
+./tools/week6/sonar-scan.ps1 -Label week6                          # build + tests + OpenCover coverage + analysis
+./tools/week6/security-scan.ps1                                    # vulnerable packages, .NET security analyzers, gitleaks
+```
+
+Burp request set: `docs/week6/burp-requests.http` (localhost only). Results: [QUALITY-REPORT.md](QUALITY-REPORT.md), [SECURITY-FINDINGS.md](SECURITY-FINDINGS.md).
+
+### 9.4 Debugging exercises (A4)
+
+`tools/week6/reproduce-101st-scan.ps1` (conditional breakpoints), `tools/week6/seed-scan-load.ps1` (Diagnostic Tools load), `tools/week6/dump-investigation.ps1` (memory dump; writes dumps to `%TEMP%`, never to the repo). The dump scenarios need `Diagnostics__EnableFaultScenarios=true` and Development. Write-up: [DEBUGGING-LOG.md](DEBUGGING-LOG.md).
+
+### 9.5 Tests
+
+The Week 5 suite is unchanged apart from one expectation that follows a deliberate change (Admin may now correct a shipment's status: `ApiAuthorizationMetadataTests` expects `Courier,Admin`). New Week 6 tests are listed at the end of QUALITY-REPORT.md.
+
+```powershell
+dotnet test ApexPost.sln                         # everything (SQL Server tests use LocalDB)
+dotnet test tests/ApexPost.Admin.Tests           # admin panel
+```
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| ApexPost.UnitTests | TO FILL | | |
+| ApexPost.Courier.Tests | TO FILL | | |
+| ApexPost.Admin.Tests | TO FILL | | |
+| ApexPost.IntegrationTests | TO FILL | | |
+| ApexPost.Api.IntegrationTests | TO FILL | | |
+| ApexPost.Specs | TO FILL | | |
+

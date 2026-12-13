@@ -1,18 +1,28 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using Asp.Versioning;
+using ApexPost.Api.Controllers;
 using ApexPost.Api.Data;
+using ApexPost.Api.Diagnostics;
 using ApexPost.Api.Middleware;
 using ApexPost.Api.Security;
 using ApexPost.Api.Services;
+using ApexPost.Api.Telemetry;
+using ApexPost.Application;
+using ApexPost.Infrastructure;
 using ApexPost.Infrastructure.Data;
+using ApexPost.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 // Composition root and pipeline configuration only. Business rules live in IShipmentService.
 var builder = WebApplication.CreateBuilder(args);
+
+// ---- Week 6: Serilog (levels/sinks from the "Serilog" section) + OpenTelemetry / Application Insights ----
+builder.AddApexPostObservability("ApexPost.Api", [ApiTelemetry.SourceName], [ApiTelemetry.MeterName]);
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 builder.Services.AddControllers();
 builder.Services.Configure<RouteOptions>(options =>
@@ -102,6 +112,25 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+// ---- Week 6: sign-in rate limit (per client address) ----
+var loginAttemptsPerWindow = builder.Configuration.GetValue(LoginRateLimit.ConfigurationKey, LoginRateLimit.PermitLimit);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = ((int)LoginRateLimit.Window.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await Results.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many sign-in attempts",
+            detail: "Wait a minute before trying again.").ExecuteAsync(context.HttpContext);
+    };
+    options.AddPolicy(LoginRateLimit.PolicyName, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = loginAttemptsPerWindow, Window = LoginRateLimit.Window, QueueLimit = 0, AutoReplenishment = true
+        }));
+});
+
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ApiRoles.Courier, policy => policy.RequireAuthenticatedUser().RequireRole(ApiRoles.Courier))
     .AddPolicy(ApiRoles.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(ApiRoles.Admin));
@@ -118,6 +147,10 @@ builder.Services.AddScoped<ShipmentMetadataStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IShipmentService, ShipmentService>();
 builder.Services.AddSingleton<IPartnerApiKeyValidator, PartnerApiKeyValidator>();
+builder.Services.AddSingleton<JwtTokenIssuer>();
+builder.Services.AddSingleton<IPasswordService, Pbkdf2PasswordService>();
+builder.Services.AddScoped<IStaffLoginService, StaffLoginService>();
+builder.Services.AddSingleton<BoundedReplayCache>();
 
 var app = builder.Build();
 
@@ -129,6 +162,9 @@ if (app.Configuration.GetValue("Database:ApplyMigrationsOnStartup", app.Environm
 }
 
 // ---- Pipeline (order matters) ----
+// 0. Week 6: correlation ID + one structured summary event per request, then browser security headers.
+app.UseApexPostRequestLogging();
+app.UseMiddleware<ApiSecurityHeadersMiddleware>();
 // 1. Exception handler first so it catches failures from everything after it.
 app.UseExceptionHandler();
 // 2. Empty error responses (404 from routing, 405, 415) get a ProblemDetails body.
@@ -139,10 +175,13 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 // 4. Routing selects the endpoint so the next middleware can read its metadata.
 app.UseRouting();
+// 4b. Endpoint-specific rate limits (sign-in).
+app.UseRateLimiter();
 // 5. Partner X-Api-Key check (only endpoints marked [RequirePartnerApiKey]).
 app.UseMiddleware<PartnerApiKeyMiddleware>();
 // 6. JWT authentication, then role-based authorization.
 app.UseAuthentication();
+app.UseApexPostUserLogContext();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -159,7 +198,7 @@ if (app.Environment.IsDevelopment())
     });
 
     // Development-only token issuer used instead of a real identity provider (see SECURITY.md).
-    app.MapPost("/dev/token", (DevTokenRequest request, IConfiguration configuration) =>
+    app.MapPost("/dev/token", (DevTokenRequest request, JwtTokenIssuer issuer) =>
     {
         if (request.Role is not (ApiRoles.Courier or ApiRoles.Admin))
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid role",
@@ -169,25 +208,14 @@ if (app.Environment.IsDevelopment())
                 detail: "Courier tokens must carry a courierId claim.");
 
         var lifetime = TimeSpan.FromMinutes(Math.Clamp(request.LifetimeMinutes ?? 60, 1, 480));
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, request.Subject ?? request.CourierId ?? "dev-admin"),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
-            new(ClaimTypes.Name, request.Subject ?? request.CourierId ?? "dev-admin"),
-            new(ClaimTypes.Role, request.Role)
-        };
-        if (!string.IsNullOrWhiteSpace(request.CourierId))
-            claims.Add(new Claim(ApiClaims.CourierId, request.CourierId));
-
-        var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Auth:SigningKey"]!)), SecurityAlgorithms.HmacSha256);
-        var now = DateTime.UtcNow;
-        var jwt = new JwtSecurityToken(configuration["Auth:Issuer"], configuration["Auth:Audience"], claims,
-            notBefore: now, expires: now.Add(lifetime), signingCredentials: credentials);
-        return Results.Ok(new DevTokenResponse(new JwtSecurityTokenHandler().WriteToken(jwt), "Bearer", (int)lifetime.TotalSeconds));
+        var subject = request.Subject ?? request.CourierId ?? "dev-admin";
+        Claim[] extraClaims = string.IsNullOrWhiteSpace(request.CourierId) ? [] : [new Claim(ApiClaims.CourierId, request.CourierId)];
+        var token = issuer.Issue(subject, subject, request.Role, extraClaims, lifetime);
+        return Results.Ok(new DevTokenResponse(token.AccessToken, "Bearer", token.ExpiresInSeconds));
     }).AllowAnonymous().ExcludeFromDescription();
 }
 
+app.MapFaultScenarios();
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound,
@@ -195,8 +223,12 @@ app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.S
 
 app.Run();
 
+/// <summary>Entry point; partial so WebApplicationFactory&lt;Program&gt; can host the API in tests.</summary>
 public partial class Program
 {
+    protected Program()
+    {
+    }
 }
 
 /// <summary>Development token request. Role is Courier or Admin; couriers also need a courierId.</summary>

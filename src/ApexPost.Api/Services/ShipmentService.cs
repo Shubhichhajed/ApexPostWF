@@ -1,3 +1,4 @@
+using ApexPost.Api.Telemetry;
 using ApexPost.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,15 +36,23 @@ public sealed class ShipmentService : IShipmentService
         var total = await query.CountAsync(cancellationToken);
         var pageEntities = await query.OrderByDescending(x => x.CreatedAt)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
-        var metadata = await _metadata.GetByTrackingNumbersAsync(pageEntities.Select(x => x.Id).ToArray(), cancellationToken);
-        return (pageEntities.Select(x => Map(x, metadata.GetValueOrDefault(x.Id))).ToList(), total);
+
+        // Two set-based queries for the whole page: metadata without scans, and only the newest scan per shipment.
+        var trackingNumbers = pageEntities.Select(x => x.Id).ToArray();
+        var metadata = await _metadata.GetByTrackingNumbersAsync(trackingNumbers, cancellationToken);
+        var latestScans = await _metadata.GetLatestScansAsync(trackingNumbers, cancellationToken);
+        var items = pageEntities
+            .Select(x => Map(x, metadata.GetValueOrDefault(x.Id), latestScans.GetValueOrDefault(x.Id)))
+            .ToList();
+        return (items, total);
     }
 
     public async Task<ShipmentDTO?> GetShipmentAsync(string trackingNumber, CancellationToken cancellationToken = default)
     {
         var entity = await _dbContext.Shipments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == trackingNumber, cancellationToken);
         if (entity is null) return null;
-        return Map(entity, await _metadata.GetAsync(trackingNumber, cancellationToken));
+        var data = await _metadata.GetAsync(trackingNumber, cancellationToken);
+        return Map(entity, data, data?.Scans.MaxBy(x => x.ScannedAtUtc));
     }
 
     public async Task<ShipmentDTO> CreateShipmentAsync(string trackingNumber, decimal weight, string recipientName,
@@ -83,13 +92,13 @@ public sealed class ShipmentService : IShipmentService
 
         var data = new ShipmentMetadata
         {
-            TrackingNumber = trackingNumber, Status = "Created", RecipientName = recipientName.Trim(),
+            TrackingNumber = trackingNumber, Status = ShipmentStatusNames.Created, RecipientName = recipientName.Trim(),
             RecipientPhone = recipientPhone.Trim(), RecipientAddress = recipientAddress.Trim(),
             RecipientCity = recipientCity.Trim(), Notes = notes
         };
         await _metadata.SaveAsync(data, cancellationToken);
         _logger.LogInformation("Created shipment {TrackingNumber}", trackingNumber);
-        return Map(shipment, data);
+        return Map(shipment, data, latestScan: null);
     }
 
     public async Task<ShipmentDTO> UpdateShipmentAsync(string trackingNumber, decimal weight, string recipientName,
@@ -102,7 +111,7 @@ public sealed class ShipmentService : IShipmentService
         {
             TrackingNumber = trackingNumber, RecipientCity = shipment.DestinationZone
         };
-        if (!string.Equals(data.Status, "Created", StringComparison.OrdinalIgnoreCase))
+        if (!ShipmentStatusNames.IsCreated(data.Status))
             throw new ShipmentConflictException("Shipment details can only be replaced while status is Created.");
 
         var rate = await _dbContext.ShippingRates.AsNoTracking().SingleOrDefaultAsync(x =>
@@ -118,7 +127,8 @@ public sealed class ShipmentService : IShipmentService
         data.Notes = notes;
         await _dbContext.SaveChangesAsync(cancellationToken);
         await _metadata.SaveAsync(data, cancellationToken);
-        return Map(shipment, data);
+        _logger.LogInformation("Updated shipment {TrackingNumber}", trackingNumber);
+        return Map(shipment, data, data.Scans.MaxBy(x => x.ScannedAtUtc));
     }
 
     public async Task<ShipmentDTO> UpdateShipmentStatusAsync(string trackingNumber, string newStatus,
@@ -130,9 +140,11 @@ public sealed class ShipmentService : IShipmentService
         {
             TrackingNumber = trackingNumber, RecipientCity = shipment.DestinationZone
         };
+        var previous = data.Status;
         data.Status = ShipmentStatusRules.Apply(data.Status, newStatus);
         await _metadata.SaveAsync(data, cancellationToken);
-        return Map(shipment, data);
+        _logger.LogInformation("Shipment {TrackingNumber} moved from {PreviousStatus} to {Status}", trackingNumber, previous, data.Status);
+        return Map(shipment, data, data.Scans.MaxBy(x => x.ScannedAtUtc));
     }
 
     public async Task DeleteShipmentAsync(string trackingNumber, CancellationToken cancellationToken = default)
@@ -140,60 +152,36 @@ public sealed class ShipmentService : IShipmentService
         var shipment = await _dbContext.Shipments.SingleOrDefaultAsync(x => x.Id == trackingNumber, cancellationToken)
             ?? throw new ShipmentNotFoundException($"Shipment {trackingNumber} was not found.");
         var data = await _metadata.GetAsync(trackingNumber, cancellationToken);
-        if (data is not null && !string.Equals(data.Status, "Created", StringComparison.OrdinalIgnoreCase))
+        if (data is not null && !ShipmentStatusNames.IsCreated(data.Status))
             throw new ShipmentConflictException("A shipment can only be deleted while its status is Created.");
         _dbContext.Shipments.Remove(shipment);
         await _dbContext.SaveChangesAsync(cancellationToken);
         await _metadata.DeleteAsync(trackingNumber, cancellationToken);
+        _logger.LogInformation("Deleted shipment {TrackingNumber}", trackingNumber);
     }
 
+    /// <summary>
+    /// Week 6: the loop body, the outcome switch and the "metadata missing" set-up were moved into small methods
+    /// (each testable on its own), and the method now records a custom span and the scan-batch metrics.
+    /// </summary>
     public async Task<ScanUploadResult> UploadScansAsync(string trackingNumber, List<OfflineScanUpload> scans,
         CancellationToken cancellationToken = default)
     {
-        var exists = await _dbContext.Shipments.AsNoTracking().AnyAsync(x => x.Id == trackingNumber, cancellationToken);
-        if (!exists) throw new ShipmentNotFoundException($"Shipment {trackingNumber} was not found.");
-        var existingMetadata = await _metadata.GetAsync(trackingNumber, cancellationToken);
-        if (existingMetadata is null)
-        {
-            var shipment = await _dbContext.Shipments.AsNoTracking().SingleAsync(x => x.Id == trackingNumber, cancellationToken);
-            await _metadata.SaveAsync(new ShipmentMetadata { TrackingNumber = trackingNumber, RecipientCity = shipment.DestinationZone }, cancellationToken);
-        }
+        using var activity = ApiTelemetry.ActivitySource.StartActivity("ScanUpload.Process");
+        activity?.SetTag("apexpost.tracking_number", trackingNumber);
+        activity?.SetTag("apexpost.scans.received", scans.Count);
+
+        await EnsureMetadataExistsAsync(trackingNumber, cancellationToken);
 
         var result = new ScanUploadResult();
         var now = _time.GetUtcNow();
         foreach (var scan in scans)
-        {
-            var reason = ScanUploadRules.Validate(scan, now);
-            if (reason is not null)
-            {
-                result.Rejected++;
-                result.RejectionReasons.Add($"{scan.ScanId}: {reason}");
-                continue;
-            }
+            await ProcessScanAsync(trackingNumber, scan, now, result, cancellationToken);
 
-            var insertResult = await _metadata.TryAddScanAsync(trackingNumber, new ApiScanRecord
-            {
-                ScanId = scan.ScanId, ScanType = scan.ScanType, CourierId = scan.CourierId,
-                Location = scan.Location, ScannedAtUtc = scan.ScannedAtUtc.ToUniversalTime(), Notes = scan.Notes
-            }, cancellationToken);
-            switch (insertResult)
-            {
-                case ScanInsertResult.Inserted:
-                    result.Accepted++;
-                    break;
-                case ScanInsertResult.Duplicate:
-                    result.DuplicatesSkipped++;
-                    break;
-                case ScanInsertResult.IdBelongsToAnotherShipment:
-                    result.Rejected++;
-                    result.RejectionReasons.Add($"{scan.ScanId}: scan ID is already associated with another shipment.");
-                    break;
-                default:
-                    result.Rejected++;
-                    result.RejectionReasons.Add($"{scan.ScanId}: shipment metadata could not be updated.");
-                    break;
-            }
-        }
+        activity?.SetTag("apexpost.scans.accepted", result.Accepted);
+        activity?.SetTag("apexpost.scans.duplicates", result.DuplicatesSkipped);
+        activity?.SetTag("apexpost.scans.rejected", result.Rejected);
+        ApiTelemetry.RecordScanBatch(result);
         _logger.LogInformation("Scan upload for {TrackingNumber}: accepted={Accepted}, duplicates={Duplicates}, rejected={Rejected}",
             trackingNumber, result.Accepted, result.DuplicatesSkipped, result.Rejected);
         return result;
@@ -204,20 +192,49 @@ public sealed class ShipmentService : IShipmentService
         if (!await _dbContext.Shipments.AsNoTracking().AnyAsync(x => x.Id == trackingNumber, cancellationToken))
             throw new ShipmentNotFoundException($"Shipment {trackingNumber} was not found.");
         var data = await _metadata.GetAsync(trackingNumber, cancellationToken);
-        return (data?.Scans ?? []).OrderByDescending(x => x.ScannedAtUtc)
-            .Select(x => new ScanDTO { Id = x.ScanId, ScanType = x.ScanType, CourierId = x.CourierId,
-                Location = x.Location, ScannedAtUtc = x.ScannedAtUtc, Notes = x.Notes }).ToList();
+        return (data?.Scans ?? []).OrderByDescending(x => x.ScannedAtUtc).Select(ToScanDto).ToList();
     }
 
-    private static ShipmentDTO Map(Shipment shipment, ShipmentMetadata? data) => new()
+    /// <summary>Scans may arrive for a shipment created by the Week 3 counter app, which has no API metadata yet.</summary>
+    private async Task EnsureMetadataExistsAsync(string trackingNumber, CancellationToken cancellationToken)
     {
-        Id = shipment.Id, TrackingNumber = shipment.Id, Status = data?.Status ?? "Created",
+        var shipment = await _dbContext.Shipments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == trackingNumber, cancellationToken)
+            ?? throw new ShipmentNotFoundException($"Shipment {trackingNumber} was not found.");
+        if (!await _metadata.ExistsAsync(trackingNumber, cancellationToken))
+            await _metadata.SaveAsync(new ShipmentMetadata { TrackingNumber = trackingNumber, RecipientCity = shipment.DestinationZone }, cancellationToken);
+    }
+
+    private async Task ProcessScanAsync(string trackingNumber, OfflineScanUpload scan, DateTimeOffset now,
+        ScanUploadResult result, CancellationToken cancellationToken)
+    {
+        var reason = ScanUploadRules.Validate(scan, now);
+        if (reason is not null)
+        {
+            result.Reject(scan.ScanId, reason);
+            return;
+        }
+
+        var insertResult = await _metadata.TryAddScanAsync(trackingNumber, new ApiScanRecord
+        {
+            ScanId = scan.ScanId, ScanType = scan.ScanType, CourierId = scan.CourierId,
+            Location = scan.Location, ScannedAtUtc = scan.ScannedAtUtc.ToUniversalTime(), Notes = scan.Notes
+        }, cancellationToken);
+        ScanInsertOutcomes.Apply(result, scan.ScanId, insertResult);
+    }
+
+    private static ShipmentDTO Map(Shipment shipment, ShipmentMetadata? data, ApiScanRecord? latestScan) => new()
+    {
+        Id = shipment.Id, TrackingNumber = shipment.Id, Status = data?.Status ?? ShipmentStatusNames.Created,
         Weight = shipment.WeightKg, RecipientName = data?.RecipientName ?? string.Empty,
         RecipientPhone = data?.RecipientPhone ?? string.Empty, RecipientAddress = data?.RecipientAddress ?? string.Empty,
         RecipientCity = data?.RecipientCity ?? shipment.DestinationZone, Notes = data?.Notes,
         CreatedAtUtc = shipment.CreatedAt.UtcDateTime,
-        LatestScan = data?.Scans.OrderByDescending(x => x.ScannedAtUtc).Select(x => new ScanDTO
-        { Id = x.ScanId, ScanType = x.ScanType, CourierId = x.CourierId, Location = x.Location, ScannedAtUtc = x.ScannedAtUtc, Notes = x.Notes }).FirstOrDefault()
+        LatestScan = latestScan is null ? null : ToScanDto(latestScan)
     };
 
+    private static ScanDTO ToScanDto(ApiScanRecord scan) => new()
+    {
+        Id = scan.ScanId, ScanType = scan.ScanType, CourierId = scan.CourierId,
+        Location = scan.Location, ScannedAtUtc = scan.ScannedAtUtc, Notes = scan.Notes
+    };
 }

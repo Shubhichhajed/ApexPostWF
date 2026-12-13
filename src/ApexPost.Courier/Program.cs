@@ -6,6 +6,7 @@ using ApexPost.Courier.Auth;
 using ApexPost.Courier.Offline;
 using ApexPost.Courier.Resilience;
 using ApexPost.Courier.Screens;
+using ApexPost.Courier.Storage;
 using ApexPost.Courier.Sync;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
@@ -42,6 +43,8 @@ var keyRing = builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
 if (OperatingSystem.IsWindows())
     keyRing.ProtectKeysWithDpapi();
+// Week 6: personal-data fields of offline scans are encrypted with the same key ring before they are stored.
+builder.Services.AddSingleton<ISensitiveFieldProtector, DataProtectionFieldProtector>();
 builder.Services.AddSingleton<ITokenStore>(sp => new ProtectedTokenStore(
     sp.GetRequiredService<IDataProtectionProvider>(), Path.Combine(dataDirectory, "token.bin"),
     sp.GetRequiredService<ILogger<ProtectedTokenStore>>()));

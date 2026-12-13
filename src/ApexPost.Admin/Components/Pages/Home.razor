@@ -1,0 +1,86 @@
+@page "/"
+@attribute [Authorize]
+@inherits ApiPageBase
+@inject ShipmentAdminClient Shipments
+
+<PageTitle>Dashboard · ApexPost Admin</PageTitle>
+
+<h1>Dashboard</h1>
+<ApiErrorAlert Error="Error" OnRetry="LoadAsync" />
+
+@if (_loading)
+{
+    <p class="muted">Loading figures from the API…</p>
+}
+else if (_counts is not null)
+{
+    <div class="cards">
+        <a class="card card-total" href="shipments">
+            <span class="card-label">All shipments</span>
+            <span class="card-value">@_total</span>
+        </a>
+        @foreach (var (status, count) in _counts)
+        {
+            <a class="card" href="@($"shipments?status={status}")">
+                <span class="card-label"><StatusBadge Status="status" /></span>
+                <span class="card-value">@count</span>
+            </a>
+        }
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Latest shipments</h2>
+            <a class="btn btn-small btn-ghost" href="shipments">View all</a>
+        </div>
+        @if (_recent.Count == 0)
+        {
+            <p class="muted">No shipments yet. <a href="shipments/new">Create the first one</a>.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead><tr><th>Tracking number</th><th>Status</th><th>City</th><th>Created (UTC)</th></tr></thead>
+                <tbody>
+                    @foreach (var shipment in _recent)
+                    {
+                        <tr>
+                            <td><a href="@($"shipments/{Uri.EscapeDataString(shipment.TrackingNumber ?? string.Empty)}")">@shipment.TrackingNumber</a></td>
+                            <td><StatusBadge Status="shipment.Status" /></td>
+                            <td>@shipment.Recipient?.City</td>
+                            <td>@shipment.CreatedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    private bool _loading = true;
+    private int _total;
+    private List<(ShipmentStatus Status, int Count)>? _counts;
+    private List<ShipmentResponseV2> _recent = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        await TryApiAsync(async () =>
+        {
+            // Seven small requests in parallel: the API has no statistics endpoint, but every list response has Total.
+            var statuses = Enum.GetValues<ShipmentStatus>();
+            var countTasks = statuses.Select(status => Shipments.CountAsync(status.ToString())).ToArray();
+            var recentTask = Shipments.ListAsync(new ShipmentQuery(Page: 1, PageSize: 5));
+            var counts = await Task.WhenAll(countTasks);
+            var recent = await recentTask;
+
+            _counts = statuses.Zip(counts, (status, count) => (Status: status, Count: count)).ToList();
+            _total = recent.Total;
+            _recent = recent.Items?.ToList() ?? [];
+        });
+        _loading = false;
+    }
+}

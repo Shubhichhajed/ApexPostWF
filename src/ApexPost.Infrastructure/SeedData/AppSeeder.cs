@@ -57,7 +57,7 @@ public sealed class AppSeeder(
 
         for (var z = 1; z <= 10; z++)
         foreach (var level in Enum.GetValues<ServiceLevel>())
-            await rates.AddAsync(new ShipmentRate($"ZONE-{z:00}", level, 45m + z * 5m, 12m + z, level == ServiceLevel.Standard ? 20m : level == ServiceLevel.Express ? 10m : 15m), cancellationToken);
+            await rates.AddAsync(new ShipmentRate($"ZONE-{z:00}", level, 45m + z * 5m, 12m + z, MaximumWeightFor(level)), cancellationToken);
 
         // Commit the reference/catalogue stage before querying the generated staff IDs.
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -121,4 +121,12 @@ public sealed class AppSeeder(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         logger.LogInformation("ApexPost development seed data initialized with 200 historical transactions.");
     }
+
+    /// <summary>Maximum parcel weight per service level (Week 6: replaces a nested conditional, Sonar S3358).</summary>
+    private static decimal MaximumWeightFor(ServiceLevel level) => level switch
+    {
+        ServiceLevel.Standard => 20m,
+        ServiceLevel.Express => 10m,
+        _ => 15m
+    };
 }

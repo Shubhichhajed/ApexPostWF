@@ -17,11 +17,14 @@ public sealed class CouchbaseScanRepository : IScanRepository
 
     private readonly CourierDatabase _database;
     private readonly ILogger<CouchbaseScanRepository>? _logger;
+    private readonly ISensitiveFieldProtector _fieldProtector;
 
-    public CouchbaseScanRepository(CourierDatabase database, ILogger<CouchbaseScanRepository>? logger = null)
+    public CouchbaseScanRepository(CourierDatabase database, ILogger<CouchbaseScanRepository>? logger = null,
+        ISensitiveFieldProtector? fieldProtector = null)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _logger = logger;
+        _fieldProtector = fieldProtector ?? NoFieldProtection.Instance;
     }
 
     public Task<ShipmentScan> CreateAsync(ShipmentScan scan)
@@ -164,7 +167,7 @@ public sealed class CouchbaseScanRepository : IScanRepository
     }
 
     // Field names are camelCase so the stored JSON matches the document model in the brief.
-    private static void WriteFields(MutableDocument document, ShipmentScan scan)
+    private void WriteFields(MutableDocument document, ShipmentScan scan)
     {
         document.SetString("id", scan.Id);
         document.SetString("type", "ShipmentScan");
@@ -173,11 +176,12 @@ public sealed class CouchbaseScanRepository : IScanRepository
         document.SetString("courierId", scan.CourierId.Trim());
         document.SetString("location", scan.Location.Trim());
         document.SetString("scannedAtUtc", scan.ScannedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
-        document.SetString("notes", scan.Notes);
+        // Personal data (recipient name/signature) is encrypted before it reaches the unencrypted CE database file.
+        document.SetString("notes", _fieldProtector.Protect(scan.Notes));
         document.SetString("syncStatus", scan.SyncStatus.ToString());
     }
 
-    private static ShipmentScan ReadScan(IDictionaryObject source, string? fallbackId)
+    private ShipmentScan ReadScan(IDictionaryObject source, string? fallbackId)
     {
         var scannedAt = DateTime.TryParse(source.GetString("scannedAtUtc"), CultureInfo.InvariantCulture,
             DateTimeStyles.RoundtripKind, out var parsed)
@@ -192,7 +196,7 @@ public sealed class CouchbaseScanRepository : IScanRepository
             CourierId = source.GetString("courierId") ?? string.Empty,
             Location = source.GetString("location") ?? string.Empty,
             ScannedAtUtc = scannedAt,
-            Notes = source.GetString("notes"),
+            Notes = _fieldProtector.Unprotect(source.GetString("notes")),
             SyncStatus = Enum.TryParse<SyncStatus>(source.GetString("syncStatus"), out var status) ? status : SyncStatus.Pending
         };
     }

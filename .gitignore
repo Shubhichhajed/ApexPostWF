@@ -33,3 +33,17 @@ secrets.json
 
 # Courier client local data (encrypted token, key ring)
 **/token.bin
+
+# Week 6: runtime logs, memory dumps, coverage and scanner output (never committed: they can hold secrets or personal data)
+**/logs/
+*.log
+*.dmp
+*.dump
+dump_*
+core_*
+coverage/
+**/coverage.opencover.xml
+.sonarqube/
+.scannerwork/
+artifacts/
+*.sarif

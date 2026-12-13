@@ -1,0 +1,38 @@
+@page "/shipments/new"
+@attribute [Authorize]
+@inherits ApiPageBase
+@inject ShipmentAdminClient Shipments
+
+<PageTitle>New shipment · ApexPost Admin</PageTitle>
+
+<div class="page-head">
+    <h1>New shipment</h1>
+</div>
+
+<ApiErrorAlert Error="Error" />
+
+<section class="panel">
+    <ShipmentForm @ref="_form" Model="_model" IsCreate="true" Busy="Busy" ReadOnly="_readOnly"
+                  SubmitLabel="Create shipment" FormName="create-shipment" OnValidSubmit="CreateAsync" />
+</section>
+
+@code {
+    private readonly ShipmentFormModel _model = new();
+    private ShipmentForm? _form;
+    private bool _readOnly;
+
+    protected override async Task OnInitializedAsync() => _readOnly = await IsReadOnlyAsync();
+
+    private async Task CreateAsync()
+    {
+        var created = await TryApiAsync(() => Shipments.CreateAsync(_model));
+        if (created is not null)
+        {
+            Navigation.NavigateTo($"shipments/{Uri.EscapeDataString(created.TrackingNumber ?? _model.TrackingNumber)}?notice=created");
+            return;
+        }
+
+        if (Error?.IsValidation == true)
+            _form?.ShowServerErrors(Error);
+    }
+}

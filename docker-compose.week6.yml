@@ -1,0 +1,33 @@
+# Week 6 local tooling. Nothing here is deployed; every container only talks to localhost.
+#   docker compose -f docker-compose.week6.yml up -d sonarqube        # A1/A2: http://localhost:9000 (admin/admin on first login)
+#   docker compose -f docker-compose.week6.yml up -d seq jaeger       # A5: logs http://localhost:5341, traces http://localhost:16686
+services:
+  sonarqube:
+    image: sonarqube:community
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+
+  seq:
+    image: datalust/seq:latest
+    ports:
+      - "5341:80"
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC (set OpenTelemetry:OtlpEndpoint=http://localhost:4317)
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:

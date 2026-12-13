@@ -16,15 +16,14 @@ public sealed class ApiShipmentUploader(ApexApiClient api, ILogger<ApiShipmentUp
     public async Task<UploadResult> UploadScansAsync(IEnumerable<ShipmentScan> scans, CancellationToken cancellationToken = default)
     {
         var result = new UploadResult();
-        foreach (var group in scans.GroupBy(scan => scan.TrackingNumber, StringComparer.OrdinalIgnoreCase))
+        foreach (var (trackingNumber, batch) in SplitIntoRequests(scans))
         {
-            var batch = group.ToList();
             try
             {
-                var response = await api.UploadScansAsync(group.Key, ToRequest(batch), cancellationToken);
+                var response = await api.UploadScansAsync(trackingNumber, ToRequest(batch), cancellationToken);
                 ApplyResponse(batch, response, result);
                 logger.LogInformation("Uploaded {Count} scans for {TrackingNumber}: {Accepted} accepted, {Duplicates} duplicates, {Rejected} rejected",
-                    batch.Count, group.Key, response.Accepted, response.DuplicatesSkipped, response.Rejected);
+                    batch.Count, trackingNumber, response.Accepted, response.DuplicatesSkipped, response.Rejected);
             }
             catch (ApiProblemException ex) when (ex.IsPermanent)
             {
@@ -35,7 +34,7 @@ public sealed class ApiShipmentUploader(ApexApiClient api, ILogger<ApiShipmentUp
                     result.RejectionReasonsByScanId[scan.Id] = ex.Message;
                 }
                 logger.LogWarning("Server rejected {Count} scans for {TrackingNumber} with {StatusCode}",
-                    batch.Count, group.Key, (int)ex.StatusCode);
+                    batch.Count, trackingNumber, (int)ex.StatusCode);
             }
             catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException or BrokenCircuitException
                                            or ApiProblemException or MalformedResponseException)
@@ -50,6 +49,19 @@ public sealed class ApiShipmentUploader(ApexApiClient api, ILogger<ApiShipmentUp
 
         return result;
     }
+
+    /// <summary>The API accepts at most this many scans in one request (MaxLength on ScanUploadRequest.Scans).</summary>
+    internal const int MaxScansPerRequest = 100;
+
+    /// <summary>
+    /// One request per tracking number, and never more than <see cref="MaxScansPerRequest"/> scans per request.
+    /// Week 6 fix (DEBUGGING-LOG.md, investigation 1): the 101st pending scan for one shipment used to push the
+    /// request over the API limit; the 400 was treated as permanent and every scan in the group was marked Rejected.
+    /// </summary>
+    internal static IEnumerable<(string TrackingNumber, IReadOnlyList<ShipmentScan> Batch)> SplitIntoRequests(IEnumerable<ShipmentScan> scans) =>
+        scans.GroupBy(scan => scan.TrackingNumber, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(group => group.Chunk(MaxScansPerRequest)
+                .Select(chunk => (group.Key, (IReadOnlyList<ShipmentScan>)chunk)));
 
     internal static ScanUploadRequestDto ToRequest(IEnumerable<ShipmentScan> scans) => new()
     {

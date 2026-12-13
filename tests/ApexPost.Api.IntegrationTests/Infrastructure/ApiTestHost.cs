@@ -32,6 +32,7 @@ public sealed class ApiTestHost : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:SigningKey", "test-only-signing-key-not-a-secret-0123456789");
         builder.UseSetting("Partner:ApiKey", PartnerKey);
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Auth:LoginAttemptsPerMinute", "1000");
 
         builder.ConfigureTestServices(services =>
         {

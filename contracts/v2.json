@@ -15,6 +15,78 @@
     }
   ],
   "paths": {
+    "/api/v2/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in a staff member",
+        "description": "Signs a staff member in and returns a short-lived JWT (Administrator: Admin role, Branch manager: Manager role).",
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/shipments": {
       "get": {
         "tags": [
@@ -887,6 +959,62 @@
           }
         }
       },
+      "LoginRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 256,
+            "type": "string",
+            "format": "email",
+            "description": "Staff email address."
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "description": "Staff password. Never logged or echoed back."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Staff sign-in request used by the admin panel."
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT to send as \"Authorization: Bearer ...\"."
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "Always \"Bearer\"."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds until the token expires."
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC time at which the token expires."
+          },
+          "role": {
+            "type": "string",
+            "description": "API role carried by the token: Admin or Manager."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Display name for the signed-in user."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Short-lived bearer token for the admin panel."
+      },
       "PaginatedShipmentsResponseOfShipmentResponseV2": {
         "type": "object",
         "properties": {
@@ -1247,6 +1375,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Auth"
+    },
     {
       "name": "Shipments"
     },

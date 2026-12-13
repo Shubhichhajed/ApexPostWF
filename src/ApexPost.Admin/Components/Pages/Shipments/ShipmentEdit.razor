@@ -1,0 +1,75 @@
+@page "/shipments/{TrackingNumber}/edit"
+@attribute [Authorize]
+@inherits ApiPageBase
+@inject ShipmentAdminClient Shipments
+
+<PageTitle>Edit @TrackingNumber · ApexPost Admin</PageTitle>
+
+<div class="page-head">
+    <h1>Edit @TrackingNumber</h1>
+    <a class="btn btn-ghost" href="@DetailsHref">Back to details</a>
+</div>
+
+<ApiErrorAlert Error="Error" OnRetry="LoadAsync" />
+
+@if (_model is null && Error is null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (_model is not null)
+{
+    @if (_status is { } status && !ShipmentStatusFlow.IsEditable(status))
+    {
+        <div class="alert alert-warn">
+            This shipment is <StatusBadge Status="status" />. The API only accepts changes while a shipment is Created,
+            so saving will be refused with 409 Conflict.
+        </div>
+    }
+    <section class="panel">
+        <ShipmentForm @ref="_form" Model="_model" IsCreate="false" Busy="Busy" ReadOnly="_readOnly"
+                      SubmitLabel="Save changes" CancelHref="@DetailsHref" FormName="edit-shipment" OnValidSubmit="SaveAsync" />
+    </section>
+}
+
+@code {
+    [Parameter] public string TrackingNumber { get; set; } = string.Empty;
+
+    private ShipmentFormModel? _model;
+    private ShipmentStatus? _status;
+    private ShipmentForm? _form;
+    private bool _readOnly;
+
+    private string DetailsHref => $"shipments/{Uri.EscapeDataString(TrackingNumber)}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _readOnly = await IsReadOnlyAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var shipment = await TryApiAsync(() => Shipments.GetAsync(TrackingNumber));
+        if (shipment is not null)
+        {
+            _model = ShipmentFormModel.FromShipment(shipment);
+            _status = shipment.Status;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_model is null)
+            return;
+
+        var saved = await TryApiAsync(() => Shipments.UpdateAsync(TrackingNumber, _model));
+        if (saved is not null)
+        {
+            Navigation.NavigateTo($"{DetailsHref}?notice=saved");
+            return;
+        }
+
+        if (Error?.IsValidation == true)
+            _form?.ShowServerErrors(Error);
+    }
+}
