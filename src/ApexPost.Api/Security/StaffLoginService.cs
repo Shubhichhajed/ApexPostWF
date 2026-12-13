@@ -55,7 +55,7 @@ public sealed class StaffLoginService(ApexPostDbContext dbContext, IPasswordServ
 
         var hasRealHash = staff is not null && !string.IsNullOrWhiteSpace(staff.PasswordHash) && staff.PasswordHash != UnconfiguredHash;
         var passwordMatches = passwords.Verify(hasRealHash ? staff!.PasswordHash : DummyHash.Value, password ?? string.Empty);
-        if (!hasRealHash || !passwordMatches || staff!.Status != StaffStatus.Active)
+        if (staff is null || !hasRealHash || !passwordMatches || staff.Status != StaffStatus.Active)
         {
             logger.LogWarning("Staff sign-in rejected: invalid credentials");
             ApiTelemetry.RecordLogin("invalid_credentials");
