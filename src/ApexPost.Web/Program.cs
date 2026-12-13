@@ -14,8 +14,10 @@ using ApexPost.Infrastructure.Audit;
 using ApexPost.Infrastructure.Reports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ApexPost.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddApexPostObservability("ApexPost.Web");
 
 builder.Services.AddControllersWithViews(options =>
 {
@@ -28,7 +30,8 @@ builder.Services.AddHttpContextAccessor();
 var connectionString = builder.Configuration.GetConnectionString("ApexPost");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    throw new InvalidOperationException("Data Source=(localdb)\\MSSQLLocalDB;Integrated Security=True;Persist Security Info=False;Pooling=False;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Application Name=\"SQL Server Management Studio\";Command Timeout=0");
+    // Week 6 (SECURITY-FINDINGS.md, A-04): this message used to contain a full connection string pasted from SSMS.
+    throw new InvalidOperationException("Set ConnectionStrings:ApexPost with dotnet user-secrets (see README section 7).");
 }
 builder.Services.AddSingleton<ChangeTrackingOutboxInterceptor>();
 builder.Services.AddDbContextFactory<ApexPostDbContext>((services, options) =>
@@ -37,7 +40,8 @@ builder.Services.AddDbContextFactory<ApexPostDbContext>((services, options) =>
     options.AddInterceptors(services.GetRequiredService<ChangeTrackingOutboxInterceptor>());
     if (builder.Environment.IsDevelopment())
     {
-        options.EnableDetailedErrors().LogTo(Console.WriteLine, LogLevel.Information);
+        // Week 6: SQL logging goes through ILogger/Serilog (and its masking), not straight to Console.WriteLine.
+        options.EnableDetailedErrors();
     }
 });
 builder.Services.AddScoped(typeof(IRepository<>), typeof(EFRepository<>));
@@ -136,6 +140,7 @@ var app = builder.Build();
 
 // Keep middleware ordering intentional: correlation -> safe errors -> telemetry -> headers -> maintenance -> routing -> cross-cutting access controls.
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseApexPostRequestLogging(addCorrelationId: false); // the Week 2 CorrelationIdMiddleware above already sets it
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<RequestTimingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
