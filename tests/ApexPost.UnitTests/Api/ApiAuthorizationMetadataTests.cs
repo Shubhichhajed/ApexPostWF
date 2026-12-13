@@ -29,8 +29,8 @@ public sealed class ApiAuthorizationMetadataTests
     }
 
     [Theory]
-    [InlineData(typeof(ShipmentsController), nameof(ShipmentsController.UpdateShipmentStatus), "Courier")]
-    [InlineData(typeof(ShipmentsV2Controller), nameof(ShipmentsV2Controller.UpdateShipmentStatus), "Courier")]
+    [InlineData(typeof(ShipmentsController), nameof(ShipmentsController.UpdateShipmentStatus), "Courier,Admin")]
+    [InlineData(typeof(ShipmentsV2Controller), nameof(ShipmentsV2Controller.UpdateShipmentStatus), "Courier,Admin")]
     [InlineData(typeof(ShipmentsController), nameof(ShipmentsController.UploadScans), "Courier")]
     [InlineData(typeof(ShipmentsV2Controller), nameof(ShipmentsV2Controller.UploadScans), "Courier")]
     [InlineData(typeof(ShipmentsController), nameof(ShipmentsController.DeleteShipment), "Admin")]
