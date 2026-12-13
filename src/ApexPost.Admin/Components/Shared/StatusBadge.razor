@@ -1,0 +1,5 @@
+<span class="badge badge-@Status.ToString().ToLowerInvariant()">@ShipmentStatusFlow.Label(Status)</span>
+
+@code {
+    [Parameter, EditorRequired] public ShipmentStatus Status { get; set; }
+}

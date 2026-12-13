@@ -1,0 +1,189 @@
+@page "/shipments/{TrackingNumber}"
+@attribute [Authorize]
+@inherits ApiPageBase
+@inject ShipmentAdminClient Shipments
+
+<PageTitle>@TrackingNumber · ApexPost Admin</PageTitle>
+
+<div class="page-head">
+    <h1>@TrackingNumber</h1>
+    <a class="btn btn-ghost" href="shipments">All shipments</a>
+</div>
+
+@if (NoticeText is not null)
+{
+    <div class="alert alert-success" role="status">@NoticeText</div>
+}
+<ApiErrorAlert Error="Error" OnRetry="LoadAsync" />
+
+@if (_shipment is null && Error is null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (_shipment is not null)
+{
+    <div class="details-grid">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Shipment</h2>
+                <StatusBadge Status="_shipment.Status" />
+            </div>
+            <dl class="dl">
+                <dt>Weight</dt><dd>@_shipment.Weight.ToString("0.###", CultureInfo.InvariantCulture) kg</dd>
+                <dt>Created (UTC)</dt><dd>@_shipment.CreatedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</dd>
+                <dt>Notes</dt><dd>@(string.IsNullOrWhiteSpace(_shipment.Notes) ? "—" : _shipment.Notes)</dd>
+            </dl>
+            <h3>Recipient</h3>
+            <dl class="dl">
+                <dt>Name</dt><dd>@_shipment.Recipient?.Name</dd>
+                <dt>Phone</dt><dd>@_shipment.Recipient?.Phone</dd>
+                <dt>Address</dt><dd>@_shipment.Recipient?.Address</dd>
+                <dt>City</dt><dd>@_shipment.Recipient?.City</dd>
+            </dl>
+            <div class="form-actions">
+                @if (ShipmentStatusFlow.IsEditable(_shipment.Status))
+                {
+                    <a class="btn btn-primary" href="@($"shipments/{Uri.EscapeDataString(TrackingNumber)}/edit")">Edit details</a>
+                    <button type="button" class="btn btn-danger" disabled="@Busy" @onclick="() => _confirmDelete = true">Delete</button>
+                }
+                else
+                {
+                    <span class="muted small">Details can be edited, and the shipment deleted, only while it is Created.</span>
+                }
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Status</h2>
+            </div>
+            @if (_nextStatuses.Count == 0)
+            {
+                <p class="muted">@ShipmentStatusFlow.Label(_shipment.Status) is a final status.</p>
+            }
+            else
+            {
+                <p>Move to the next status:</p>
+                <div class="button-row">
+                    @foreach (var next in _nextStatuses)
+                    {
+                        <button type="button" class="btn btn-ghost" disabled="@Busy" @onclick="() => ChangeStatusAsync(next)">
+                            @ShipmentStatusFlow.Label(next)
+                        </button>
+                    }
+                </div>
+            }
+            @if (_readOnly)
+            {
+                <p class="muted small">Your role is read-only: the API will refuse changes (403).</p>
+            }
+            @if (_shipment.LatestScan is { } latest)
+            {
+                <h3>Latest scan</h3>
+                <p>@latest.ScanType at @latest.Location, @latest.ScannedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) UTC</p>
+            }
+        </section>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Scan history</h2>
+            <button type="button" class="btn btn-small btn-ghost" disabled="@Busy" @onclick="LoadScansAsync">Refresh</button>
+        </div>
+        @if (_scans is null)
+        {
+            <p class="muted">Scan history could not be loaded.</p>
+        }
+        else if (_scans.Count == 0)
+        {
+            <p class="muted">No scans have been uploaded for this shipment yet.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead><tr><th>When (UTC)</th><th>Type</th><th>Location</th><th>Courier</th><th>Notes</th></tr></thead>
+                <tbody>
+                    @foreach (var scan in _scans)
+                    {
+                        <tr>
+                            <td>@scan.ScannedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td>@scan.ScanType</td>
+                            <td>@scan.Location</td>
+                            <td><code>@scan.CourierId</code></td>
+                            <td>@scan.Notes</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+<ConfirmDialog Visible="_confirmDelete" Busy="Busy" Title="Delete this shipment?"
+               Message="@($"{TrackingNumber} and its API metadata will be removed. This cannot be undone.")"
+               ConfirmLabel="Delete shipment" OnConfirm="DeleteAsync" OnCancel="() => _confirmDelete = false" />
+
+@code {
+    [Parameter] public string TrackingNumber { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "notice")] public string? Notice { get; set; }
+
+    private ShipmentResponseV2? _shipment;
+    private List<ScanDetailResponse>? _scans = [];
+    private IReadOnlyList<ShipmentStatus> _nextStatuses = [];
+    private bool _confirmDelete;
+    private bool _readOnly;
+    private string? _localNotice;
+
+    private string? NoticeText => _localNotice ?? Notice switch
+    {
+        "created" => "Shipment created.",
+        "saved" => "Changes saved.",
+        _ => null
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _readOnly = await IsReadOnlyAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var shipment = await TryApiAsync(() => Shipments.GetAsync(TrackingNumber));
+        if (shipment is null)
+            return;
+
+        SetShipment(shipment);
+        await LoadScansAsync();
+    }
+
+    private async Task LoadScansAsync()
+    {
+        var history = await TryApiAsync(() => Shipments.GetScansAsync(TrackingNumber));
+        _scans = history?.Scans?.ToList();
+    }
+
+    private async Task ChangeStatusAsync(ShipmentStatus next)
+    {
+        var updated = await TryApiAsync(() => Shipments.UpdateStatusAsync(TrackingNumber, next));
+        if (updated is not null)
+        {
+            SetShipment(updated);
+            _localNotice = $"Status changed to {ShipmentStatusFlow.Label(next)}.";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var deleted = await TryApiAsync(() => Shipments.DeleteAsync(TrackingNumber));
+        _confirmDelete = false;
+        if (deleted)
+            Navigation.NavigateTo("shipments?notice=deleted");
+    }
+
+    private void SetShipment(ShipmentResponseV2 shipment)
+    {
+        _shipment = shipment;
+        _nextStatuses = ShipmentStatusFlow.NextStatuses(shipment.Status);
+    }
+}

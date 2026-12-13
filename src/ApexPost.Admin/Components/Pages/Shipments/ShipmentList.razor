@@ -1,0 +1,160 @@
+@page "/shipments"
+@attribute [Authorize]
+@inherits ApiPageBase
+@inject ShipmentAdminClient Shipments
+
+<PageTitle>Shipments · ApexPost Admin</PageTitle>
+
+<div class="page-head">
+    <h1>Shipments</h1>
+    <a class="btn btn-primary" href="shipments/new">New shipment</a>
+</div>
+
+@if (NoticeText is not null)
+{
+    <div class="alert alert-success" role="status">@NoticeText</div>
+}
+
+<div class="toolbar">
+    <form class="inline-form" @onsubmit="OpenTrackingNumber" @onsubmit:preventDefault>
+        <label for="find" class="sr-only">Find by tracking number</label>
+        <input id="find" class="input" placeholder="Go to APX-12345678" @bind="_find" autocomplete="off" />
+        <button type="submit" class="btn btn-ghost">Open</button>
+    </form>
+
+    <form class="inline-form" @onsubmit="ApplyFilters" @onsubmit:preventDefault>
+        <label for="status" class="sr-only">Status</label>
+        <select id="status" class="input" @bind="_status">
+            <option value="">All statuses</option>
+            @foreach (var status in Enum.GetValues<ShipmentStatus>())
+            {
+                <option value="@status">@ShipmentStatusFlow.Label(status)</option>
+            }
+        </select>
+        <label for="city" class="sr-only">City</label>
+        <input id="city" class="input" placeholder="City" @bind="_city" autocomplete="off" />
+        <button type="submit" class="btn btn-ghost">Filter</button>
+        @if (!string.IsNullOrEmpty(Status) || !string.IsNullOrEmpty(City))
+        {
+            <a class="btn btn-ghost" href="shipments">Clear</a>
+        }
+    </form>
+</div>
+@if (_findError is not null)
+{
+    <p class="field-error">@_findError</p>
+}
+
+<ApiErrorAlert Error="Error" OnRetry="LoadAsync" />
+
+@if (_page is null && Error is null)
+{
+    <p class="muted">Loading shipments…</p>
+}
+else if (_page is not null)
+{
+    @if (_items.Count == 0)
+    {
+        <p class="muted">No shipments match these filters.</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead>
+                <tr><th>Tracking number</th><th>Status</th><th>Recipient city</th><th class="num">Weight (kg)</th><th>Latest scan</th><th>Created (UTC)</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var shipment in _items)
+                {
+                    var link = $"shipments/{Uri.EscapeDataString(shipment.TrackingNumber ?? string.Empty)}";
+                    <tr>
+                        <td><a href="@link">@shipment.TrackingNumber</a></td>
+                        <td><StatusBadge Status="shipment.Status" /></td>
+                        <td>@shipment.Recipient?.City</td>
+                        <td class="num">@shipment.Weight.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                        <td>
+                            @if (shipment.LatestScan is { } scan)
+                            {
+                                <span>@scan.ScanType at @scan.Location</span>
+                            }
+                            else
+                            {
+                                <span class="muted">none</span>
+                            }
+                        </td>
+                        <td>@shipment.CreatedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td class="actions">
+                            <a class="btn btn-small btn-ghost" href="@link">View</a>
+                            @if (ShipmentStatusFlow.IsEditable(shipment.Status))
+                            {
+                                <a class="btn btn-small btn-ghost" href="@($"{link}/edit")">Edit</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    <Pager Page="_page.Page" TotalPages="_page.TotalPages" Total="_page.Total" OnPageChanged="GoToPage" />
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
+    [SupplyParameterFromQuery(Name = "city")] public string? City { get; set; }
+    [SupplyParameterFromQuery(Name = "notice")] public string? Notice { get; set; }
+
+    private PaginatedShipmentsResponseOfShipmentResponseV2? _page;
+    private List<ShipmentResponseV2> _items = [];
+    private string? _status;
+    private string? _city;
+    private string? _find;
+    private string? _findError;
+
+    private string? NoticeText => Notice == "deleted" ? "The shipment was deleted." : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _status = Status;
+        _city = City;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var query = new ShipmentQuery(PageNumber ?? 1, ShipmentQuery.DefaultPageSize, Status, City);
+        var page = await TryApiAsync(() => Shipments.ListAsync(query));
+        if (page is not null)
+        {
+            _page = page;
+            _items = page.Items?.ToList() ?? [];
+        }
+    }
+
+    // Filters and paging live in the URL, so a filtered view can be bookmarked or shared.
+    private void ApplyFilters() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["page"] = null,
+        ["status"] = string.IsNullOrWhiteSpace(_status) ? null : _status,
+        ["city"] = string.IsNullOrWhiteSpace(_city) ? null : _city.Trim(),
+        ["notice"] = null
+    }));
+
+    private void GoToPage(int page) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        ["page"] = page,
+        ["notice"] = null
+    }));
+
+    private void OpenTrackingNumber()
+    {
+        var value = (_find ?? string.Empty).Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(value, @"^APX-\d{8}$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+        {
+            _findError = "Tracking numbers look like APX-12345678.";
+            return;
+        }
+        _findError = null;
+        Navigation.NavigateTo($"shipments/{Uri.EscapeDataString(value)}");
+    }
+}

@@ -1,0 +1,23 @@
+@if (Visible)
+{
+    <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <h2 id="confirm-title">@Title</h2>
+            <p>@Message</p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+                <button type="button" class="btn btn-danger" disabled="@Busy" @onclick="OnConfirm">@(Busy ? "Working…" : ConfirmLabel)</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string Title { get; set; } = "Are you sure?";
+    [Parameter] public string Message { get; set; } = string.Empty;
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirm";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

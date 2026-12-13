@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+    <div class="main">
+        <header class="topbar">
+            <AuthorizeView>
+                <Authorized>
+                    <span class="who">@context.User.Identity?.Name</span>
+                    <span class="pill">@(context.User.IsInRole(SessionClaims.AdminRole) ? "Admin" : "Manager")</span>
+                    @if (SessionClaims.IsReadOnly(context.User))
+                    {
+                        <span class="pill pill-warn" title="The API will refuse changes made with this role (403).">Read-only</span>
+                    }
+                    <form action="account/logout" method="post" class="inline">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-ghost">Sign out</button>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+        </header>
+        <main class="content">
+            @Body
+        </main>
+    </div>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. <a href="." class="reload">Reload</a>
+</div>

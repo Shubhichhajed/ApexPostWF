@@ -1,0 +1,76 @@
+@* Shows an API failure in plain language. All text is rendered by Razor, which HTML-encodes it (no MarkupString). *@
+@if (Error is not null)
+{
+    <div class="alert @CssClass" role="alert" aria-live="assertive">
+        <div class="alert-title">@Heading</div>
+        @if (!string.IsNullOrWhiteSpace(Error.Detail) && !Error.IsValidation)
+        {
+            <div class="alert-detail">@Error.Detail</div>
+        }
+        @if (Error.FieldErrors.Count > 0)
+        {
+            <ul class="alert-list">
+                @foreach (var (field, messages) in Error.FieldErrors)
+                {
+                    foreach (var message in messages)
+                    {
+                        <li><strong>@field</strong>: @message</li>
+                    }
+                }
+            </ul>
+        }
+        <div class="alert-hint">@Hint</div>
+        <div class="alert-actions">
+            @if (OnRetry.HasDelegate && (Error.Status >= 500 || Error.IsConflict))
+            {
+                <button type="button" class="btn btn-small" @onclick="OnRetry">@(Error.IsConflict ? "Reload latest data" : "Try again")</button>
+            }
+            @if (Error.IsNotFound)
+            {
+                <a class="btn btn-small btn-ghost" href="shipments">Back to shipments</a>
+            }
+            @if (!string.IsNullOrWhiteSpace(Error.TraceId))
+            {
+                <span class="muted small">Reference: <code>@Error.TraceId</code> (HTTP @Error.Status)</span>
+            }
+            else
+            {
+                <span class="muted small">HTTP @Error.Status</span>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ApiError? Error { get; set; }
+
+    /// <summary>Optional action for 5xx ("Try again") and 409 ("Reload latest data").</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    private string Heading => Error switch
+    {
+        { IsValidation: true } => "Please correct the highlighted fields.",
+        { } error => error.Title,
+        _ => string.Empty
+    };
+
+    private string CssClass => Error?.Status switch
+    {
+        400 or 409 or 404 => "alert-warn",
+        401 or 403 => "alert-info",
+        _ => "alert-error"
+    };
+
+    private string Hint => Error?.Status switch
+    {
+        400 => "The API rejected the values shown above. Nothing was saved.",
+        401 => "Your session has ended. You will be taken to the sign-in page.",
+        403 => "Your role can view data but not change it. Ask an administrator to make this change.",
+        404 => "It may have been deleted, or the tracking number is wrong.",
+        409 => "The shipment is no longer in a state that allows this (for example it is no longer Created), or it already exists. Reload to see the latest data.",
+        429 => "Too many requests in a short time. Wait a minute and try again.",
+        503 or 504 => "The admin panel could not reach the API.",
+        >= 500 => "Something went wrong on the server. Try again; if it keeps happening, quote the reference below.",
+        _ => string.Empty
+    };
+}

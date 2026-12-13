@@ -1,0 +1,9 @@
+@inject NavigationManager Navigation
+
+@code {
+    // Reached when the circuit's user is anonymous: never signed in, or the token expired while the page was open
+    // (TokenExpiryAuthenticationStateProvider). A full page load lets the cookie handler decide which, and the
+    // login page then says "session expired" when that was the reason.
+    protected override void OnInitialized() =>
+        Navigation.NavigateTo(LoginRedirect.For(Navigation, expired: false), forceLoad: true);
+}

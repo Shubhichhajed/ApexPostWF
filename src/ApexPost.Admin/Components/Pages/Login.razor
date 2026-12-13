@@ -1,0 +1,106 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AuthLayout
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AdminSignInService SignIn
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · ApexPost Admin</PageTitle>
+
+<div class="auth-card">
+    <div class="brand brand-center">
+        <span class="brand-mark">AP</span>
+        <span class="brand-text">ApexPost <small>Admin</small></span>
+    </div>
+    <h1>Sign in</h1>
+
+    @if (_notice is not null)
+    {
+        <div class="alert alert-info" role="status">@_notice</div>
+    }
+    @if (_error is not null)
+    {
+        <div class="alert alert-error" role="alert">@_error</div>
+    }
+
+    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" method="post" class="form">
+        <DataAnnotationsValidator />
+        <div class="field">
+            <label for="email">Email</label>
+            <InputText id="email" class="input" @bind-Value="Input.Email" autocomplete="username" />
+            <ValidationMessage For="() => Input.Email" />
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <InputText id="password" type="password" class="input" @bind-Value="Input.Password" autocomplete="current-password" />
+            <ValidationMessage For="() => Input.Password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </EditForm>
+
+    <p class="muted small">Administrators can change data. Branch managers can sign in and browse, read-only.
+        Accounts are the fictional Week 3 staff records; passwords come from user-secrets, never from this repository.</p>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "ReturnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "reason")]
+    private string? Reason { get; set; }
+
+    private string? _notice;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!HttpMethods.IsGet(HttpContext.Request.Method))
+            return;
+
+        var expired = Reason == "expired" || HttpContext.Items.ContainsKey(AdminCookieEvents.ExpiredItemKey);
+        if (expired && HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            // The API rejected the token (for example after a signing-key rotation) before the cookie expired.
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
+        else if (HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo(LoginRedirect.SafeReturnUrl(ReturnUrl));
+            return;
+        }
+
+        _notice = expired ? "Your session has expired. Please sign in again."
+            : Reason == "signedout" ? "You have been signed out." : null;
+    }
+
+    private async Task SignInAsync()
+    {
+        var outcome = await SignIn.SignInAsync(HttpContext, Input.Email, Input.Password, HttpContext.RequestAborted);
+        if (outcome.Succeeded)
+        {
+            Navigation.NavigateTo(LoginRedirect.SafeReturnUrl(ReturnUrl), forceLoad: true);
+            return;
+        }
+
+        _error = AdminSignInService.DescribeFailure(outcome.Error!);
+        Input.Password = string.Empty;
+    }
+
+    private sealed class LoginInput
+    {
+        [Required(ErrorMessage = "Enter your email address."), EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Enter your password.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}
