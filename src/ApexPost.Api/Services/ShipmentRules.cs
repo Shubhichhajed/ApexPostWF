@@ -1,5 +1,38 @@
 namespace ApexPost.Api.Services;
 
+/// <summary>Canonical status names stored in the API metadata table.</summary>
+public static class ShipmentStatusNames
+{
+    public const string Created = "Created";
+
+    /// <summary>Details can be replaced, and the shipment deleted, only while it is still Created.</summary>
+    public static bool IsCreated(string? status) => string.Equals(status, Created, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Turns the result of one idempotent insert into the upload counters.</summary>
+public static class ScanInsertOutcomes
+{
+    public static void Apply(ScanUploadResult result, string scanId, ScanInsertResult insertResult)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        switch (insertResult)
+        {
+            case ScanInsertResult.Inserted:
+                result.Accepted++;
+                break;
+            case ScanInsertResult.Duplicate:
+                result.DuplicatesSkipped++;
+                break;
+            case ScanInsertResult.IdBelongsToAnotherShipment:
+                result.Reject(scanId, "scan ID is already associated with another shipment.");
+                break;
+            default:
+                result.Reject(scanId, "shipment metadata could not be updated.");
+                break;
+        }
+    }
+}
+
 /// <summary>
 /// Allowed shipment status transitions. Kept as a pure function (no database, no clock) so every
 /// transition can be checked by a fast parameterised unit test.
@@ -9,7 +42,7 @@ public static class ShipmentStatusRules
     private static readonly IReadOnlyDictionary<string, string[]> AllowedTransitions =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Created"] = ["PickedUp"],
+            [ShipmentStatusNames.Created] = ["PickedUp"],
             ["PickedUp"] = ["InTransit"],
             ["InTransit"] = ["OutForDelivery"],
             ["OutForDelivery"] = ["Delivered", "Failed"]

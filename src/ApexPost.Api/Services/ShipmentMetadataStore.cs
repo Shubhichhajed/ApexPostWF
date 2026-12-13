@@ -11,6 +11,9 @@ public sealed class ShipmentMetadataStore(ApexPostApiDbContext dbContext)
         => await dbContext.ShipmentMetadata.AsNoTracking().Include(x => x.Scans)
             .SingleOrDefaultAsync(x => x.TrackingNumber == trackingNumber, cancellationToken);
 
+    /// <summary>True when API metadata exists for the tracking number (no scans are loaded).</summary>
+    public Task<bool> ExistsAsync(string trackingNumber, CancellationToken cancellationToken = default)
+        => dbContext.ShipmentMetadata.AsNoTracking().AnyAsync(x => x.TrackingNumber == trackingNumber, cancellationToken);
 
     public async Task<List<string>> GetTrackingNumbersAsync(string? status, string? city, CancellationToken cancellationToken = default)
     {
@@ -22,20 +25,32 @@ public sealed class ShipmentMetadataStore(ApexPostApiDbContext dbContext)
         return await query.Select(x => x.TrackingNumber).ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Metadata for one page of shipments, without the scan collections. Week 6 (DEBUGGING-LOG.md, investigation 2):
+    /// the list used to Include every scan of every shipment on the page only to show the latest one.
+    /// </summary>
     public async Task<IReadOnlyDictionary<string, ShipmentMetadata>> GetByTrackingNumbersAsync(
         IReadOnlyCollection<string> trackingNumbers, CancellationToken cancellationToken = default)
     {
         if (trackingNumbers.Count == 0)
             return new Dictionary<string, ShipmentMetadata>(StringComparer.OrdinalIgnoreCase);
-        var records = await dbContext.ShipmentMetadata.AsNoTracking().Include(x => x.Scans)
+        var records = await dbContext.ShipmentMetadata.AsNoTracking()
             .Where(x => trackingNumbers.Contains(x.TrackingNumber)).ToListAsync(cancellationToken);
         return records.ToDictionary(x => x.TrackingNumber, x => x, StringComparer.OrdinalIgnoreCase);
     }
 
-    public async Task<IReadOnlyDictionary<string, ShipmentMetadata>> GetAllAsync(CancellationToken cancellationToken = default)
+    /// <summary>The newest scan per tracking number, computed by SQL Server (one row per shipment).</summary>
+    public async Task<IReadOnlyDictionary<string, ApiScanRecord>> GetLatestScansAsync(
+        IReadOnlyCollection<string> trackingNumbers, CancellationToken cancellationToken = default)
     {
-        var records = await dbContext.ShipmentMetadata.AsNoTracking().Include(x => x.Scans).ToListAsync(cancellationToken);
-        return records.ToDictionary(x => x.TrackingNumber, x => x, StringComparer.OrdinalIgnoreCase);
+        if (trackingNumbers.Count == 0)
+            return new Dictionary<string, ApiScanRecord>(StringComparer.OrdinalIgnoreCase);
+        var latest = await dbContext.ShipmentScans.AsNoTracking()
+            .Where(x => trackingNumbers.Contains(x.TrackingNumber))
+            .GroupBy(x => x.TrackingNumber)
+            .Select(group => group.OrderByDescending(x => x.ScannedAtUtc).First())
+            .ToListAsync(cancellationToken);
+        return latest.ToDictionary(x => x.TrackingNumber, x => x, StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task SaveAsync(ShipmentMetadata metadata, CancellationToken cancellationToken = default)
@@ -132,7 +147,7 @@ public sealed class ShipmentMetadataStore(ApexPostApiDbContext dbContext)
 public sealed class ShipmentMetadata
 {
     public string TrackingNumber { get; set; } = string.Empty;
-    public string Status { get; set; } = "Created";
+    public string Status { get; set; } = ShipmentStatusNames.Created;
     public string RecipientName { get; set; } = string.Empty;
     public string RecipientPhone { get; set; } = string.Empty;
     public string RecipientAddress { get; set; } = string.Empty;
@@ -163,5 +178,8 @@ public enum ScanInsertResult
     ShipmentMetadataMissing
 }
 
-public sealed class ShipmentNotFoundException(string message) : Exception(message) { }
-public sealed class ShipmentConflictException(string message) : Exception(message) { }
+/// <summary>Raised when a tracking number does not exist (mapped to 404).</summary>
+public sealed class ShipmentNotFoundException(string message) : Exception(message);
+
+/// <summary>Raised when a rule blocks the change, such as a duplicate or a status transition (mapped to 409).</summary>
+public sealed class ShipmentConflictException(string message) : Exception(message);

@@ -55,4 +55,11 @@ public sealed class ScanUploadResult
     public int Rejected { get; set; }
     /// <summary>Rejection reasons, including the affected scan ID.</summary>
     public List<string> RejectionReasons { get; set; } = new();
+
+    /// <summary>Counts one rejected scan and records why, as "scanId: reason" (the format the courier client parses).</summary>
+    public void Reject(string scanId, string reason)
+    {
+        Rejected++;
+        RejectionReasons.Add($"{scanId}: {reason}");
+    }
 }
