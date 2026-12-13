@@ -1,0 +1,96 @@
+### Week 6 A3 - Burp Suite request set (localhost only).
+### Send each request through Burp (proxy 127.0.0.1:8080) or paste the raw request into Repeater.
+### Record request, expected result, actual result and any re-test in SECURITY-FINDINGS.md section 4.
+### Tokens: POST /dev/token (Development) or POST /api/v2/auth/login. Never paste real tokens into the repo.
+
+@api = https://localhost:7001
+@admin = https://localhost:7101
+@courierToken = <paste a Courier token for courier-demo-01>
+@otherCourierToken = <paste a Courier token for courier-other-99>
+@adminToken = <paste an Admin token>
+@managerToken = <paste a Manager token from /api/v2/auth/login>
+
+### AUTH-1 missing JWT -> 401 ProblemDetails
+GET {{api}}/api/v2/shipments
+
+### AUTH-2 expired JWT (/dev/token with "lifetimeMinutes":1, wait 2 minutes) -> 401, WWW-Authenticate error="invalid_token"
+GET {{api}}/api/v2/shipments
+Authorization: Bearer <expired token>
+
+### AUTH-3 tampered JWT (Burp Decoder: base64url-decode the payload, change "role":"Courier" to "Admin", re-encode, keep the old signature) -> 401
+POST {{api}}/api/v2/shipments
+Authorization: Bearer <tampered token>
+Content-Type: application/json
+
+{"trackingNumber":"APX-47000001","weight":1,"recipientName":"Test","recipientPhone":"+44 20 7946 0958","recipientAddress":"1 Test Street","recipientCity":"Springfield"}
+
+### AUTH-4 alg=none token (header {"alg":"none","typ":"JWT"}, empty signature) -> 401
+GET {{api}}/api/v2/shipments
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJyb2xlIjoiQWRtaW4ifQ.
+
+### AUTH-5 partner key missing -> 401 ; AUTH-6 wrong key -> 401
+GET {{api}}/api/v2/partner/shipments/APX-12345678
+
+###
+GET {{api}}/api/v2/partner/shipments/APX-12345678
+X-Api-Key: wrong-key
+
+### AUTH-7 login brute force: send 6 times in a minute (Burp Intruder or Repeater) -> 6th is 429 with Retry-After
+POST {{api}}/api/v2/auth/login
+Content-Type: application/json
+
+{"email":"administrator4@apexpost.local","password":"wrong"}
+
+### AUTHZ-1 IDOR: other courier reads courier-demo-01's scans -> 200 with an empty list (before the fix: every scan)
+GET {{api}}/api/v2/shipments/APX-12345678/scans
+Authorization: Bearer {{otherCourierToken}}
+
+### AUTHZ-2 IDOR on upload: courierId in body differs from token claim -> 403
+POST {{api}}/api/v2/shipments/APX-12345678/scans
+Authorization: Bearer {{otherCourierToken}}
+Content-Type: application/json
+
+{"scans":[{"scanId":"scan::0f0e0d0c-0b0a-4908-8706-050403020100","scanType":"Pickup","courierId":"courier-demo-01","location":"Depot","scannedAtUtc":"2026-12-01T09:00:00Z"}]}
+
+### AUTHZ-3 role escalation: Courier creates a shipment -> 403
+POST {{api}}/api/v2/shipments
+Authorization: Bearer {{courierToken}}
+Content-Type: application/json
+
+{"trackingNumber":"APX-47000002","weight":1,"recipientName":"Test","recipientPhone":"+44 20 7946 0958","recipientAddress":"1 Test Street","recipientCity":"Springfield"}
+
+### AUTHZ-4 role escalation: Manager deletes a shipment -> 403
+DELETE {{api}}/api/v2/shipments/APX-12345678
+Authorization: Bearer {{managerToken}}
+
+### AUTHZ-5 role escalation via dev token endpoint asking for an unknown role -> 400 (and 404 outside Development)
+POST {{api}}/dev/token
+Content-Type: application/json
+
+{"role":"SuperAdmin"}
+
+### INJ-1 SQL injection in filter -> 200 with no rows (parameterised), never a 500 or extra rows
+GET {{api}}/api/v2/shipments?status=Created'%20OR%20'1'='1&city=x'%3B%20DROP%20TABLE%20Shipments%3B--
+Authorization: Bearer {{adminToken}}
+
+### INJ-2 SQL injection in route -> 404 from the route constraint (never reaches the database)
+GET {{api}}/api/v2/shipments/APX-1'%20OR%201=1--
+Authorization: Bearer {{adminToken}}
+
+### INJ-3 XSS payload stored in a body field -> 201; JSON is served as application/json with nosniff + CSP; the admin panel shows it as text
+POST {{api}}/api/v2/shipments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"trackingNumber":"APX-47000003","weight":1,"recipientName":"<script>alert(1)</script>","recipientPhone":"+44 20 7946 0958","recipientAddress":"<img src=x onerror=alert(1)>","recipientCity":"Springfield","notes":"\"><svg onload=alert(1)>"}
+
+### INJ-4 XSS / log injection in the correlation header -> ignored (response X-Correlation-Id is the trace id)
+GET {{api}}/health
+X-Correlation-Id: abc%0d%0aFAKE-LOG-LINE
+
+### HDR-1 API security headers (check: X-Content-Type-Options, Content-Security-Policy, X-Frame-Options, Cache-Control: no-store, no Server header)
+GET {{api}}/api/v2/shipments
+Authorization: Bearer {{adminToken}}
+
+### HDR-2 admin panel headers and cookie flags (check: CSP, HSTS outside Development, Set-Cookie ApexPost.Admin.Session; secure; samesite=strict; httponly)
+GET {{admin}}/login
