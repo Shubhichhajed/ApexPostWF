@@ -78,8 +78,10 @@
             return;
         }
 
-        _notice = expired ? "Your session has expired. Please sign in again."
-            : Reason == "signedout" ? "You have been signed out." : null;
+        if (expired)
+            _notice = "Your session has expired. Please sign in again.";
+        else if (Reason == "signedout")
+            _notice = "You have been signed out.";
     }
 
     private async Task SignInAsync()
