@@ -161,8 +161,8 @@ public sealed class ShipmentService : IShipmentService
     }
 
     /// <summary>
-    /// Week 6 (QUALITY-REPORT.md): the loop body, the outcome switch and the "metadata missing" set-up were
-    /// split out of this method to bring its cognitive complexity under Sonar's threshold of 15.
+    /// Week 6: the loop body, the outcome switch and the "metadata missing" set-up were moved into small methods
+    /// (each testable on its own), and the method now records a custom span and the scan-batch metrics.
     /// </summary>
     public async Task<ScanUploadResult> UploadScansAsync(string trackingNumber, List<OfflineScanUpload> scans,
         CancellationToken cancellationToken = default)
