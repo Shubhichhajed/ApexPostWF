@@ -7,8 +7,6 @@
     <UserSecretsId>ApexPost.Api-Local-Development</UserSecretsId>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
-    <!-- DEMO ONLY (week6-vuln-demo): keep the SQL-injection analyzer warning visible instead of failing the build, so the scanners can run. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);EF1002;CA2100;CA3001;CA3002</WarningsNotAsErrors>
   </PropertyGroup>
 
   <ItemGroup>

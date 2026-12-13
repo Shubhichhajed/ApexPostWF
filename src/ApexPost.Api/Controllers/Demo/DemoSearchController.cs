@@ -1,8 +1,9 @@
 // =====================================================================================================
-// DEMO - DELIBERATELY VULNERABLE CODE (Week 6 A2). Lives only on branch week6-vuln-demo. NEVER MERGE.
-// Purpose: give the SAST tools a real SQL injection and a real reflected XSS to find, then fix them.
+// DEMO (Week 6 A2) - FIXED VERSION. Lives only on branch week6-vuln-demo. NEVER MERGE.
+// The previous commit on this branch is the deliberately vulnerable version the scanners were run on.
 // Only answers in Development; returns 404 everywhere else.
 // =====================================================================================================
+using System.Text.Encodings.Web;
 using Asp.Versioning;
 using ApexPost.Api.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +19,7 @@ namespace ApexPost.Api.Controllers.Demo;
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class DemoSearchController(ApexPostApiDbContext dbContext, IHostEnvironment environment) : ControllerBase
 {
-    /// <summary>VULNERABLE: user input concatenated into SQL (SQL injection).</summary>
+    /// <summary>FIXED: FromSql turns each interpolated value into a SqlParameter (@p0); input is never part of the SQL text.</summary>
     [HttpGet("search")]
     public async Task<IActionResult> Search([FromQuery] string city, CancellationToken cancellationToken)
     {
@@ -26,14 +27,14 @@ public sealed class DemoSearchController(ApexPostApiDbContext dbContext, IHostEn
             return NotFound();
 
         var rows = await dbContext.ShipmentMetadata
-            .FromSqlRaw($"SELECT * FROM dbo.ShipmentApiMetadata WHERE RecipientCity = '{city}'")
+            .FromSql($"SELECT * FROM dbo.ShipmentApiMetadata WHERE RecipientCity = {city}")
             .AsNoTracking()
             .Select(x => new { x.TrackingNumber, x.RecipientCity, x.Status })
             .ToListAsync(cancellationToken);
         return Ok(rows);
     }
 
-    /// <summary>VULNERABLE: user input written into an HTML response without encoding (reflected XSS).</summary>
+    /// <summary>FIXED: the value is HTML-encoded before it is written into the page.</summary>
     [HttpGet("greeting")]
     public async Task Greeting([FromQuery] string name)
     {
@@ -44,6 +45,6 @@ public sealed class DemoSearchController(ApexPostApiDbContext dbContext, IHostEn
         }
 
         Response.ContentType = "text/html; charset=utf-8";
-        await Response.WriteAsync("<html><body><h1>Hello " + name + "</h1></body></html>");
+        await Response.WriteAsync("<html><body><h1>Hello " + HtmlEncoder.Default.Encode(name ?? string.Empty) + "</h1></body></html>");
     }
 }
