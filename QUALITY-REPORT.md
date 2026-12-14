@@ -11,23 +11,31 @@
 |---|---|
 | Server | SonarQube Community Edition in Docker: `docker compose -f docker-compose.week6.yml up -d sonarqube` → http://localhost:9000 |
 | Scanner | `dotnet-sonarscanner` (installed by the script) |
-| Script | `tools/week6/sonar-scan.ps1` (Windows) / `tools/week6/sonar-scan.sh` |
+| Scripts | `tools/week6/sonar-setup.ps1` (project, new-code definition, quality gate through the Web API) · `tools/week6/sonar-scan.ps1` (Windows; `sonar-scan.sh` for the current checkout only) · `tools/week6/sonar-export.ps1` (numbers, Blocker/Critical issues, S3776 issues and hotspots to `docs/week6/sonar-<label>-export.md`) |
 | Coverage | coverlet collector, **OpenCover** format: `--collect "XPlat Code Coverage;Format=opencover"` → `TestResults/**/coverage.opencover.xml`, imported with `sonar.cs.opencover.reportsPaths` |
 | Test results | TRX → `sonar.cs.vstest.reportsPaths` |
 | Exclusions | `obj/bin`, EF `Migrations`, `contracts/`, `sql/`, `database/` (generated or SQL, not C# we wrote). Coverage also excludes `tests/**`, `Program.cs` composition roots, the dev-only `Diagnostics` repro endpoints and the two console harnesses. |
 | Token | `$env:SONAR_TOKEN` only; never in a file |
 
 ```powershell
-# Baseline (before any Week 6 change) - Week 5 merge commit
-git switch --detach 98e2d38
-./tools/week6/sonar-scan.ps1 -Label baseline        # add -IncludeIntegration if SQL Server/LocalDB is available
-git switch week6-security-admin
+# 0. Start SonarQube (Docker Desktop running; first start takes 1-3 minutes) and open http://localhost:9000
+docker compose -f docker-compose.week6.yml up -d sonarqube
+#    log in admin/admin, set a new password, then My Account -> Security -> Generate token (type: User token)
+$env:SONAR_TOKEN = "<the token>"                     # this terminal only, never in a file
 
-# After
+# 1. Once: project "apexpost", New Code = Previous version, quality gate "ApexPost Week 6" (section 3), assigned
+./tools/week6/sonar-setup.ps1
+
+# 2. Baseline FIRST - the Week 5 merge commit, analysed in a temporary worktree and dated with its commit date
+./tools/week6/sonar-scan.ps1 -Label baseline -Ref 98e2d38     # add -IncludeIntegration if LocalDB is available
+./tools/week6/sonar-export.ps1 -Label baseline                # -> docs/week6/sonar-baseline-export.md
+
+# 3. After - current master (Week 6 merged)
 ./tools/week6/sonar-scan.ps1 -Label week6
+./tools/week6/sonar-export.ps1 -Label week6                   # -> docs/week6/sonar-week6-export.md
 ```
 
-Set **Project Settings → New Code → Previous version** so the second analysis (`week6`) is measured against `baseline`.
+The baseline is run from a worktree because the scripts did not exist at `98e2d38`, and it is dated with that commit's date (`sonar.projectDate`) because New Code = *Previous version* decides which lines are new from their Git dates: a baseline analysed with today's date would make every Week 6 line look old and leave *coverage on new code* empty. The numbers in sections 2 and 5 are copied from the two export files, which are generated from the SonarQube Web API.
 
 ## 2. Baseline (commit `98e2d38`, before fixes)
 
@@ -47,7 +55,7 @@ Screenshot: `docs/week6/sonar-01-baseline-overview.png`, `docs/week6/sonar-02-ba
 
 ## 3. Quality gate: "ApexPost Week 6"
 
-Created in **Quality Gates → Create**, then set as default for the project. Screenshot: `docs/week6/sonar-03-quality-gate.png`.
+Created by `tools/week6/sonar-setup.ps1` through the SonarQube Web API (so the definition is versioned with the code) and assigned to the project; the same result as **Quality Gates → Create** by hand. In MQR mode (the Community Build default) the script uses the *software quality* metric keys (`new_software_quality_blocker_issues`, `new_software_quality_high_issues`, `new_software_quality_*_rating`) and falls back to the legacy keys on servers in Standard Experience. Screenshot: `docs/week6/sonar-03-quality-gate.png`.
 
 | Condition (on New Code) | Operator | Value | Why |
 |---|---|---|---|

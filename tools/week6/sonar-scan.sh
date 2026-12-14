@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Week 6 A1 (bash version of sonar-scan.ps1). Usage: SONAR_TOKEN=... ./tools/week6/sonar-scan.sh [--integration] [label]
+# Analyses the current checkout. For the baseline use the PowerShell script (-Ref 98e2d38), which also dates the
+# analysis correctly; see QUALITY-REPORT.md section 1.
 set -euo pipefail
 HOST_URL="${SONAR_HOST_URL:-http://localhost:9000}"
 PROJECT_KEY="${SONAR_PROJECT_KEY:-apexpost}"
@@ -25,13 +27,14 @@ dotnet sonarscanner begin /k:"$PROJECT_KEY" /n:"ApexPost Logistics" /v:"$LABEL" 
   /d:sonar.coverage.exclusions="tests/**,**/Migrations/**,**/Program.cs,src/ApexPost.Api/Diagnostics/**,src/ApexPost.Courier.Offline.Console/**,src/ApexPost.Client.Consumer/**" \
   /d:sonar.cpd.exclusions="tests/**,**/Migrations/**"
 
-dotnet build ApexPost.sln -c Release --no-incremental
+dotnet build ApexPost.sln -c Release --no-incremental -p:TreatWarningsAsErrors=false
 
 projects=(tests/ApexPost.UnitTests tests/ApexPost.Courier.Tests tests/ApexPost.Admin.Tests)
 if [ "$INTEGRATION" = true ]; then
   projects+=(tests/ApexPost.Api.IntegrationTests tests/ApexPost.IntegrationTests tests/ApexPost.Specs)
 fi
 for project in "${projects[@]}"; do
+  if [ ! -d "$project" ]; then echo "Skipping $project (not present at this commit)"; continue; fi
   dotnet test "$project" -c Release --no-build --logger trx --results-directory TestResults \
     --collect "XPlat Code Coverage;Format=opencover"
 done
