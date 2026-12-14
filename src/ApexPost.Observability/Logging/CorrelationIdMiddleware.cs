@@ -41,7 +41,9 @@ public sealed partial class CorrelationIdMiddleware(RequestDelegate next)
         ArgumentNullException.ThrowIfNull(context);
         var incoming = context.Request.Headers[HeaderName].ToString();
         if (!string.IsNullOrEmpty(incoming) && SafeCorrelationId().IsMatch(incoming))
+        {
             return incoming;
+        }
 
         return Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier;
     }
@@ -71,7 +73,9 @@ public sealed class UserLogContextMiddleware(RequestDelegate next)
     public static (string UserId, string? CourierId) ReadIdentifiers(ClaimsPrincipal? user)
     {
         if (user?.Identity?.IsAuthenticated != true)
+        {
             return ("anonymous", null);
+        }
 
         var userId = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "authenticated";
         return (userId, user.FindFirst("courierId")?.Value);

@@ -97,7 +97,7 @@ public sealed class SessionAndRedirectTests
     [Fact]
     public void SecurityHeaders_IncludeCspNosniffAndFrameDeny()
     {
-        var headers = new HeaderDictionary();
+        IHeaderDictionary headers = new HeaderDictionary();
 
         AdminSecurityHeadersMiddleware.Apply(headers);
 

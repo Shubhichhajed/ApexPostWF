@@ -50,7 +50,7 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromForm]
-    private LoginInput Input { get; set; } = new();
+    private LoginInput Input { get; set; } = default!;
 
     [SupplyParameterFromQuery(Name = "ReturnUrl")]
     private string? ReturnUrl { get; set; }
@@ -63,6 +63,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new LoginInput();
+
         if (!HttpMethods.IsGet(HttpContext.Request.Method))
             return;
 
