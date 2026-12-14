@@ -31,4 +31,6 @@ Crop to the relevant part; make sure no real secret, token or personal data is v
 | `obs-06-metric.png` | `apexpost.scans.batch_size` / `apexpost.scans.uploaded` | OBSERVABILITY §3 |
 | `admin-01-login.png` … `admin-09-*.png` | Login, session-expired banner, dashboard, list with filters, details + scans, create with server validation errors, edit 409, delete confirm, Manager 403 | ADMIN-PANEL |
 
+Generated (commit them too): `sonar-baseline-export.md`, `sonar-week6-export.md` – written by `tools/week6/sonar-export.ps1` from the SonarQube Web API; they hold the numbers for QUALITY-REPORT sections 2 and 5.
+
 Never put dump files, log files or `.env` files in this folder.

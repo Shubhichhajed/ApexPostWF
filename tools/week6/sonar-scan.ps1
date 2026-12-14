@@ -1,52 +1,128 @@
 <#
   Week 6 A1: SonarQube analysis of the whole solution with Week 5 coverage imported (coverlet, OpenCover format).
 
-  Prerequisites:
+  Prerequisites (see QUALITY-REPORT.md section 1):
     docker compose -f docker-compose.week6.yml up -d sonarqube
-    Create a project "apexpost" and a user token in SonarQube, then:  $env:SONAR_TOKEN = "<token>"   (never commit it)
+    $env:SONAR_TOKEN = "<user token>"          # never commit it
+    ./tools/week6/sonar-setup.ps1              # once: project, new-code definition, quality gate
 
   Usage:
-    ./tools/week6/sonar-scan.ps1                       # unit + courier + admin tests (no database needed)
-    ./tools/week6/sonar-scan.ps1 -IncludeIntegration   # also the SQL Server integration suites (LocalDB or APEXPOST_TEST_CONNECTION)
-    ./tools/week6/sonar-scan.ps1 -Label baseline       # tags the analysis so the baseline is easy to find in Activity
+    ./tools/week6/sonar-scan.ps1 -Label baseline -Ref 98e2d38   # baseline: analyses the Week 5 merge commit in a temporary worktree
+    ./tools/week6/sonar-scan.ps1 -Label week6                   # after: analyses the current checkout
+    add -IncludeIntegration to also run the SQL Server suites (LocalDB or APEXPOST_TEST_CONNECTION)
+
+  Why -Ref uses a worktree: this script did not exist at commit 98e2d38, so "git switch 98e2d38" followed by
+  running the script fails. The worktree checks the old commit out into a temp folder while the script keeps
+  running from the current branch. Your working copy is not touched.
+
+  Why sonar.projectDate is set for -Ref: with New Code = "Previous version", SonarQube decides which lines are new
+  by comparing each line's Git date with the date of the previous analysis. If the baseline were analysed with
+  today's date, every Week 6 line (committed earlier than today) would count as old and "coverage on new code"
+  would be empty. Dating the baseline analysis with the commit's own date fixes that.
+  Run the baseline FIRST: SonarQube refuses an analysis dated earlier than the project's last analysis.
 #>
 param(
     [string]$HostUrl = "http://localhost:9000",
     [string]$ProjectKey = "apexpost",
     [string]$Label = "week6",
+    [string]$Ref = "",
     [switch]$IncludeIntegration
 )
 $ErrorActionPreference = "Stop"
 if (-not $env:SONAR_TOKEN) { throw "Set `$env:SONAR_TOKEN to a SonarQube user token first." }
 
+function Assert-LastExitCode([string]$What) {
+    if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE." }
+}
+
+# Removes the temp worktree without failing if it is already gone. (In Windows PowerShell 5.1, redirecting a native
+# command's stderr while $ErrorActionPreference is "Stop" throws, so the preference is relaxed only here.)
+function Remove-ScanWorktree([string]$Root, [string]$Path) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if (Test-Path $Path) { git -C $Root worktree remove --force $Path | Out-Null }
+        Remove-Item -Recurse -Force $Path -ErrorAction SilentlyContinue
+        git -C $Root worktree prune | Out-Null
+    } finally { $ErrorActionPreference = $previous }
+}
+
 dotnet tool update --global dotnet-sonarscanner | Out-Null
+Assert-LastExitCode "Installing dotnet-sonarscanner"
 
-Remove-Item -Recurse -Force TestResults -ErrorAction SilentlyContinue
+$repoRoot = (git rev-parse --show-toplevel).Trim()
+$worktree = $null
+$extraArgs = @()
 
-dotnet sonarscanner begin `
-    /k:"$ProjectKey" /n:"ApexPost Logistics" /v:"$Label" `
-    /d:sonar.host.url="$HostUrl" /d:sonar.token="$env:SONAR_TOKEN" `
-    /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" `
-    /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx" `
-    /d:sonar.exclusions="**/obj/**,**/bin/**,**/Migrations/**,**/wwwroot/lib/**,contracts/**,sql/**,database/**" `
-    /d:sonar.coverage.exclusions="tests/**,**/Migrations/**,**/Program.cs,src/ApexPost.Api/Diagnostics/**,src/ApexPost.Courier.Offline.Console/**,src/ApexPost.Client.Consumer/**" `
-    /d:sonar.cpd.exclusions="tests/**,**/Migrations/**"
-
-dotnet build ApexPost.sln -c Release --no-incremental
-
-$projects = @(
-    "tests/ApexPost.UnitTests",
-    "tests/ApexPost.Courier.Tests",
-    "tests/ApexPost.Admin.Tests"
-)
-if ($IncludeIntegration) {
-    $projects += "tests/ApexPost.Api.IntegrationTests", "tests/ApexPost.IntegrationTests", "tests/ApexPost.Specs"
-}
-foreach ($project in $projects) {
-    dotnet test $project -c Release --no-build `
-        --logger "trx" --results-directory TestResults `
-        --collect "XPlat Code Coverage;Format=opencover"
+if ($Ref) {
+    $commit = (git -C $repoRoot rev-parse --verify "$Ref^{commit}").Trim()
+    Assert-LastExitCode "Resolving $Ref"
+    $commitDate = (git -C $repoRoot log -1 --format=%cs $commit).Trim()     # yyyy-MM-dd
+    $worktree = Join-Path ([IO.Path]::GetTempPath()) "apexpost-sonar-$Label"
+    Remove-ScanWorktree $repoRoot $worktree
+    git -C $repoRoot worktree add --detach $worktree $commit
+    Assert-LastExitCode "Creating the worktree for $Ref"
+    $extraArgs += "/d:sonar.projectDate=$commitDate"
+    Write-Host "Analysing $Ref ($commit, committed $commitDate) in $worktree"
+    Push-Location $worktree
+} else {
+    Push-Location $repoRoot
 }
 
-dotnet sonarscanner end /d:sonar.token="$env:SONAR_TOKEN"
-Write-Host "Open $HostUrl/dashboard?id=$ProjectKey and take the screenshots listed in docs/week6/README.md"
+try {
+    Remove-Item -Recurse -Force TestResults, .sonarqube -ErrorAction SilentlyContinue
+
+    $begin = @(
+        "sonarscanner", "begin",
+        "/k:$ProjectKey", "/n:ApexPost Logistics", "/v:$Label",
+        "/d:sonar.host.url=$HostUrl", "/d:sonar.token=$($env:SONAR_TOKEN)",
+        "/d:sonar.scm.provider=git",
+        "/d:sonar.cs.opencover.reportsPaths=TestResults/**/coverage.opencover.xml",
+        "/d:sonar.cs.vstest.reportsPaths=TestResults/**/*.trx",
+        "/d:sonar.exclusions=**/obj/**,**/bin/**,**/Migrations/**,**/wwwroot/lib/**,contracts/**,sql/**,database/**",
+        "/d:sonar.coverage.exclusions=tests/**,**/Migrations/**,**/Program.cs,src/ApexPost.Api/Diagnostics/**,src/ApexPost.Courier.Offline.Console/**,src/ApexPost.Client.Consumer/**",
+        "/d:sonar.cpd.exclusions=tests/**,**/Migrations/**"
+    ) + $extraArgs
+    & dotnet @begin
+    Assert-LastExitCode "sonarscanner begin"
+
+    # TreatWarningsAsErrors is on in Directory.Build.props; Sonar's own analyzer warnings must not break this build.
+    dotnet build ApexPost.sln -c Release --no-incremental -p:TreatWarningsAsErrors=false
+    Assert-LastExitCode "dotnet build"
+
+    $projects = @("tests/ApexPost.UnitTests", "tests/ApexPost.Courier.Tests", "tests/ApexPost.Admin.Tests")
+    if ($IncludeIntegration) {
+        $projects += "tests/ApexPost.Api.IntegrationTests", "tests/ApexPost.IntegrationTests", "tests/ApexPost.Specs"
+    }
+
+    $failed = @()
+    foreach ($project in $projects) {
+        if (-not (Test-Path $project)) {
+            Write-Host "Skipping $project (not present at this commit)."
+            continue
+        }
+        dotnet test $project -c Release --no-build `
+            --logger "trx" --results-directory TestResults `
+            --collect "XPlat Code Coverage;Format=opencover"
+        if ($LASTEXITCODE -ne 0) { $failed += $project }
+    }
+
+    $coverageFiles = @(Get-ChildItem -Path TestResults -Recurse -Filter coverage.opencover.xml -ErrorAction SilentlyContinue)
+    Write-Host "Coverage files found: $($coverageFiles.Count)"
+    if ($coverageFiles.Count -eq 0) { Write-Warning "No coverage.opencover.xml was produced; Sonar will show 0 % coverage." }
+
+    & dotnet sonarscanner end "/d:sonar.token=$($env:SONAR_TOKEN)"
+    Assert-LastExitCode "sonarscanner end"
+
+    if ($failed.Count -gt 0) {
+        Write-Warning "Tests failed in: $($failed -join ', '). The analysis was still uploaded, but the Week 5/6 suite must be green before you record the numbers."
+    }
+} finally {
+    Pop-Location
+    if ($worktree) { Remove-ScanWorktree $repoRoot $worktree }
+}
+
+Write-Host ""
+Write-Host "Wait about 30 s for SonarQube to process the report, then:"
+Write-Host "  ./tools/week6/sonar-export.ps1 -Label $Label      # writes docs/week6/sonar-$Label-export.md with the numbers"
+Write-Host "  open $HostUrl/dashboard?id=$ProjectKey and take the screenshots listed in docs/week6/README.md"
