@@ -58,8 +58,12 @@ if ($Ref) {
     $commit = (git -C $repoRoot rev-parse --verify "$Ref^{commit}").Trim()
     Assert-LastExitCode "Resolving $Ref"
     $commitDate = (git -C $repoRoot log -1 --format=%cs $commit).Trim()     # yyyy-MM-dd
-    $worktree = Join-Path ([IO.Path]::GetTempPath()) "apexpost-sonar-$Label"
-    Remove-ScanWorktree $repoRoot $worktree
+    # A new folder per run: a folder left by an earlier, interrupted run (often still locked by the .NET build
+    # server) can then never block this one. Old folders are cleaned up when possible.
+    $tempRoot = [IO.Path]::GetTempPath()
+    Get-ChildItem -Path $tempRoot -Directory -Filter "apexpost-sonar-*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-ScanWorktree $repoRoot $_.FullName }
+    $worktree = Join-Path $tempRoot ("apexpost-sonar-{0}-{1}" -f $Label, (Get-Date -Format "yyyyMMddHHmmss"))
     git -C $repoRoot worktree add --detach $worktree $commit
     Assert-LastExitCode "Creating the worktree for $Ref"
     $extraArgs += "/d:sonar.projectDate=$commitDate"
@@ -119,7 +123,11 @@ try {
     }
 } finally {
     Pop-Location
-    if ($worktree) { Remove-ScanWorktree $repoRoot $worktree }
+    if ($worktree) {
+        # Release file locks held by the MSBuild / Roslyn build servers before deleting the temp folder.
+        dotnet build-server shutdown | Out-Null
+        Remove-ScanWorktree $repoRoot $worktree
+    }
 }
 
 Write-Host ""
