@@ -40,7 +40,7 @@ public class DashboardViewModel : ObservableObject
         Message = string.Empty;
         try
         {
-            var result = await _service.GetShipmentsAsync(1, 100, null, null);
+            var result = await _service.GetShipmentsAsync(1, 50, null, null);
             Shipments.Clear();
             foreach (var item in result.Items) { Shipments.Add(item); }
             TodayCount = Shipments.Count(s => s.CreatedAtUtc.Date == DateTimeOffset.UtcNow.Date);

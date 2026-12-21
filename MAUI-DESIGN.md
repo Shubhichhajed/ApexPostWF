@@ -10,12 +10,12 @@ Views declare layout and bindings in XAML. Code-behind initializes bindings and 
 
 The MAUI control is rendered by its platform handler: `Entry` → `EntryHandler` → Android `EditText` or WinUI `TextBox`. `Platforms/Android/PlatformSetup.cs` removes the Android underline; the Windows setup removes the default WinUI Entry border. These mapper customizations are scoped to platform startup and do not change shared view models.
 
-Shared resources in `Resources/Styles/Styles.xaml` use `StaticResource`, `DynamicResource`, `BasedOn`, and the built-in `{OnPlatform}` extension for platform-specific content padding and control heights. The login/dashboard also exercise `OnIdiom`. The custom `{markup:Translate}` extension provides app labels, while `{markup:OnPlatform}` selects typed Android/WinUI values for a particular element. Dark/light resource values are swapped by Settings.
+Shared resources in `Resources/Styles/Styles.xaml` use `StaticResource`, `DynamicResource`, `BasedOn`, and the built-in `{OnPlatform}` extension for platform-specific content padding and control heights. The login/dashboard also exercise `OnIdiom`. The custom `{markup:Translate}` extension provides app labels, while `{markup:OnPlatform}` selects typed Android/WinUI values for a particular element. Settings persists the selected light/dark theme in app preferences, and the saved theme is applied at startup.
 
 ## Layout and interaction decisions
 
 - Sign-in uses a scrollable `VerticalStackLayout` for keyboard/small-window resilience; credentials stay in user configuration and are never embedded in the app.
-- Dashboard uses a responsive `Grid` for statistic cards and an `AbsoluteLayout` overlay for the floating New shipment action. The content reserves lower padding so the FAB does not obscure cards.
+- Dashboard uses a responsive `Grid` for statistic cards and an `AbsoluteLayout` overlay for the floating New shipment action. The content reserves lower padding so the FAB does not obscure cards; its API request respects the server's maximum page size of 50.
 - Shipments combines a `FlexLayout` of status filter chips, a paged `CollectionView`, and the same floating create action. Each chip applies a server-side status filter; “All” clears it.
 - Details is entirely XAML. `IsOverviewSelected` in `ShipmentDetailsViewModel` switches the bound overview and scan-history surfaces, with reload/retry and edit commands.
 - Create/edit uses a scrollable form. Pickers bind to `SelectedStatus` and `SelectedBranch`; an edited status is submitted through the API status endpoint. The current API has no branch-assignment field, so the branch selection is UI-only and is not persisted; the UI must not imply it is saved.
