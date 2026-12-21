@@ -1,4 +1,5 @@
 using ApexPost.Branch.Services;
+using ApexPost.Branch.ViewModels;
 
 namespace ApexPost.Branch;
 
@@ -9,6 +10,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        SettingsViewModel.ApplySavedTheme();
         // Week 8: change this one line to switch between API and in-memory data.
         DataService = new ApiShipmentDataService(ApiBaseAddress.Current);
     }
