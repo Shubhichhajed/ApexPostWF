@@ -1,21 +1,30 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:ApexPost.Branch"
              x:Class="ApexPost.Branch.ShipmentEditPage" Title="Shipment">
   <ScrollView>
     <Grid RowDefinitions="Auto,Auto" Padding="16" RowSpacing="12">
-      <VerticalStackLayout Grid.Row="0" Spacing="10">
+      <VerticalStackLayout Grid.Row="0" Spacing="6">
         <Entry Placeholder="Tracking number (APX-00000000)" Text="{Binding TrackingNumber, Mode=TwoWay}" />
-        <Picker Title="Status" ItemsSource="{x:Static local:ShipmentEditPage.StatusOptions}" SelectedIndex="0" />
-        <Picker Title="Branch" ItemsSource="{x:Static local:ShipmentEditPage.BranchOptions}" SelectedIndex="0" />
+        <Label Text="{Binding ValidationErrors[TrackingNumber]}" TextColor="Crimson" FontSize="12" />
+        <Picker Title="Status" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
+        <Label Text="{Binding ValidationErrors[Status]}" TextColor="Crimson" FontSize="12" />
+        <Picker Title="Branch" ItemsSource="{Binding BranchOptions}" SelectedItem="{Binding SelectedBranch, Mode=TwoWay}" />
+        <Label Text="Branch selection is not saved by the current API." TextColor="{DynamicResource MutedTextColor}" FontSize="12" />
         <Entry Placeholder="Recipient name" Text="{Binding RecipientName, Mode=TwoWay}" />
+        <Label Text="{Binding ValidationErrors[RecipientName]}" TextColor="Crimson" FontSize="12" />
         <Entry Placeholder="Recipient phone" Keyboard="Telephone" Text="{Binding RecipientPhone, Mode=TwoWay}" />
+        <Label Text="{Binding ValidationErrors[RecipientPhone]}" TextColor="Crimson" FontSize="12" />
         <Entry Placeholder="Address" Text="{Binding RecipientAddress, Mode=TwoWay}" />
+        <Label Text="{Binding ValidationErrors[RecipientAddress]}" TextColor="Crimson" FontSize="12" />
         <Entry Placeholder="City" Text="{Binding RecipientCity, Mode=TwoWay}" />
+        <Label Text="{Binding ValidationErrors[RecipientCity]}" TextColor="Crimson" FontSize="12" />
         <Entry Placeholder="Weight kg" Keyboard="Numeric" Text="{Binding Weight, Mode=TwoWay}" />
+        <Label Text="{Binding ValidationErrors[Weight]}" TextColor="Crimson" FontSize="12" />
         <Editor Placeholder="Notes" AutoSize="TextChanges" Text="{Binding Notes, Mode=TwoWay}" HeightRequest="100" />
+        <Label Text="{Binding ValidationErrors[Notes]}" TextColor="Crimson" FontSize="12" />
         <Label Text="{Binding Message}" TextColor="Crimson" />
+        <Button Text="Retry" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" HorizontalOptions="Start" />
       </VerticalStackLayout>
       <HorizontalStackLayout Grid.Row="1" Spacing="8"><Button Text="Save" Command="{Binding SaveCommand}" /><Button Text="Cancel" Clicked="CancelClicked" /><Button Text="Delete" Command="{Binding DeleteCommand}" BackgroundColor="Crimson" /></HorizontalStackLayout>
     </Grid>
