@@ -286,16 +286,25 @@ dotnet test tests/ApexPost.Admin.Tests           # admin panel
 
 ## 10. Week 7–8 MAUI Branch App
 
-Start the API on Windows or Android. The MAUI app uses its typed `ApexPost.Client` generated from `contracts/v2.json` and never calls raw HTTP from Views or ViewModels.
+Start the API, then run the MAUI app on Windows or an Android emulator. The app uses the generated `ApexPost.Client`; views and view models do not call HTTP directly.
 
 ```powershell
 dotnet run --project src/ApexPost.Api --launch-profile ApexPost.Api
 dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-windows10.0.19041.0
-dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android
+dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android36.0
 ```
 
 - Windows API address: `https://localhost:7001/`
-- Android emulator API address: `http://10.0.2.2:5001/` (the emulator uses the host PC loopback through `10.0.2.2`)
-- Android Development traffic uses the HTTP launch profile because the emulator does not trust the development HTTPS certificate.
+- Android emulator API address: `http://10.0.2.2:5001/` (host PC loopback from the emulator)
+- Android Development uses the HTTP launch profile because the emulator does not trust the development HTTPS certificate.
+- The demo administrator email is `administrator4@apexpost.local`; set the corresponding `DemoPasswords:Administrator` secret in the Web seeder configuration. The password is intentionally not committed or embedded in the app.
 
-Design and navigation details are in [MAUI-DESIGN.md](MAUI-DESIGN.md). Screenshot locations are under [docs/week7-8](docs/week7-8/). GitHub Copilot was used for project creation, XAML/MVVM/API integration, and build repairs; implementation was checked against the lab statement and repository API contract.
+The dashboard/list FAB, filter chips, details Overview/Scans switch, bound edit pickers, field-level API validation, transient retry actions, and platform handler/style decisions are documented in [MAUI-DESIGN.md](MAUI-DESIGN.md). The API currently has no shipment branch-assignment field: the branch picker is displayed and bound but is not saved. Screenshot evidence and per-scenario filenames are tracked in [docs/week7-8](docs/week7-8/); only screenshots actually captured from running apps should be included.
+
+### AI usage (Week 7–8)
+
+| Tool | Used for | How the output was checked |
+|---|---|---|
+| GitHub Copilot in Visual Studio | XAML layout and MVVM refinements, field validation/retry wiring, platform-specific styles/handler setup, and documentation updates | Compared against the lab checklist and API contract; builds are run for the targeted MAUI frameworks. Authentication secrets and screenshots are not generated or committed by AI. |
+
+PR/branch status is verified against the repository on GitHub separately; a local feature branch is not evidence that a PR was opened or merged.

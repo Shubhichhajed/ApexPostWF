@@ -8,15 +8,9 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
-#if ANDROID
+#if ANDROID || WINDOWS
         PlatformSetup.Configure();
 #endif
-        builder.ConfigureMauiHandlers(handlers =>
-        {
-#if WINDOWS
-            handlers.AddHandler(typeof(Button), typeof(Microsoft.Maui.Handlers.ButtonHandler));
-#endif
-        });
         return builder.Build();
     }
 }
