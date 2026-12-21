@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:pages="clr-namespace:ApexPost.Branch"
+       x:Class="ApexPost.Branch.AppShell">
+  <Shell.FlyoutHeader>
+    <Grid Padding="20" HeightRequest="100" BackgroundColor="{DynamicResource PrimaryColor}">
+      <VerticalStackLayout VerticalOptions="Center">
+        <Label Text="ApexPost Branch" FontAttributes="Bold" TextColor="White" FontSize="20" />
+        <Label x:Name="UserLabel" Text="Staff" TextColor="White" />
+      </VerticalStackLayout>
+    </Grid>
+  </Shell.FlyoutHeader>
+
+  <FlyoutItem Title="Dashboard" Route="dashboard">
+    <ShellContent Route="dashboard" ContentTemplate="{DataTemplate pages:DashboardPage}" />
+  </FlyoutItem>
+  <FlyoutItem Title="Shipments" Route="shipments">
+    <ShellContent Route="shipments" ContentTemplate="{DataTemplate pages:ShipmentsPage}" />
+  </FlyoutItem>
+  <FlyoutItem Title="New Shipment" Route="new-shipment">
+    <ShellContent Route="new-shipment" ContentTemplate="{DataTemplate pages:ShipmentEditPage}" />
+  </FlyoutItem>
+  <FlyoutItem Title="Settings" Route="settings">
+    <ShellContent Route="settings" ContentTemplate="{DataTemplate pages:SettingsPage}" />
+  </FlyoutItem>
+</Shell>

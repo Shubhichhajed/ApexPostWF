@@ -183,3 +183,6 @@ public sealed class ShipmentNotFoundException(string message) : Exception(messag
 
 /// <summary>Raised when a rule blocks the change, such as a duplicate or a status transition (mapped to 409).</summary>
 public sealed class ShipmentConflictException(string message) : Exception(message);
+
+/// <summary>Raised when required reference data (for example, a branch) has not been set up yet (mapped to 503).</summary>
+public sealed class ServiceNotReadyException(string message) : Exception(message);

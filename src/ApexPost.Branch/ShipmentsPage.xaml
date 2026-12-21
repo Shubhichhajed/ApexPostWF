@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ApexPost.Branch.Controls"
+             xmlns:converters="clr-namespace:ApexPost.Branch.Converters"
+             x:Class="ApexPost.Branch.ShipmentsPage" Title="Shipments">
+  <ContentPage.Resources><converters:WeightConverter x:Key="WeightConverter" /></ContentPage.Resources>
+  <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <VerticalStackLayout Grid.Row="0" Padding="12" Spacing="8">
+      <Entry Placeholder="Search city" Text="{Binding Search, Mode=TwoWay}" ReturnType="Search" />
+      <HorizontalStackLayout Spacing="8"><Picker Title="Status" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" /><Button Text="Search" Command="{Binding LoadCommand}" /></HorizontalStackLayout>
+    </VerticalStackLayout>
+    <CollectionView Grid.Row="1" ItemsSource="{Binding Shipments}" SelectionMode="None" EmptyView="No shipments found">
+      <CollectionView.ItemTemplate>
+        <DataTemplate>
+          <Border Margin="12,5" Style="{StaticResource Card}">
+            <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.OpenCommand}" CommandParameter="{Binding .}" /></Border.GestureRecognizers>
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <Label Text="{Binding TrackingNumber}" FontAttributes="Bold" />
+              <controls:StatusBadge Grid.Column="1" Status="{Binding Status}" />
+              <Label Grid.Row="1" Text="{Binding RecipientName}" TextColor="{DynamicResource MutedTextColor}" />
+              <Label Grid.Row="1" Grid.Column="1" Text="{Binding Weight, Converter={StaticResource WeightConverter}}" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </CollectionView.ItemTemplate>
+    </CollectionView>
+    <Grid Grid.Row="2" ColumnDefinitions="*,*" Padding="12,4"><Button Text="Previous" Command="{Binding PreviousCommand}" Margin="4" /><Button Grid.Column="1" Text="Next" Command="{Binding NextCommand}" Margin="4" /></Grid>
+    <controls:FloatingBottomBar Grid.Row="3" ActiveRoute="shipments" />
+  </Grid>
+</ContentPage>

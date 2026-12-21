@@ -63,7 +63,7 @@ public sealed class ShipmentService : IShipmentService
             throw new ShipmentConflictException($"Shipment {trackingNumber} already exists.");
 
         var branchCode = await _dbContext.Branches.AsNoTracking().Select(x => x.Code).FirstOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException("No branch is configured. Seed at least one branch before creating shipments.");
+            ?? throw new ServiceNotReadyException("No branch is configured. Seed at least one branch before creating shipments.");
         var rate = await _dbContext.ShippingRates.AsNoTracking()
             .Where(x => x.ServiceLevel == ServiceLevel.Standard && x.MaximumWeightKg >= weight)
             .OrderBy(x => x.Zone)
