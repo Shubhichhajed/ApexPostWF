@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:ApexPost.Branch"
              xmlns:markup="clr-namespace:ApexPost.Branch.MarkupExtensions"
              x:Class="ApexPost.Branch.LoginPage"
              Title="Sign in">
@@ -12,6 +11,7 @@
       <Entry x:Name="PasswordEntry" Placeholder="Password" IsPassword="True" ReturnType="Done" Text="{Binding Password, Mode=TwoWay}" />
       <Label Text="{Binding Message}" TextColor="Crimson" HorizontalTextAlignment="Center" />
       <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding SignInCommand.CanExecute}" />
+      <Button Text="Retry" Command="{Binding SignInCommand}" IsVisible="{Binding CanRetry}" HorizontalOptions="Center" />
       <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
     </VerticalStackLayout>
   </ScrollView>
