@@ -68,6 +68,25 @@ public sealed class GlobalExceptionHandlerTests
         Assert.Equal("development diagnostic", body.RootElement.GetProperty("detail").GetString());
     }
 
+    [Fact]
+    public async Task TryHandleAsync_ServiceNotReadyInProduction_Returns503WithoutConfigurationDetail()
+    {
+        // Arrange (Burp finding B-12: a missing branch used to surface as an unhandled 500)
+        var (context, handler) = Create(Environments.Production);
+
+        // Act
+        var handled = await handler.TryHandleAsync(context,
+            new ServiceNotReadyException("No branch is configured. Seed at least one branch before creating shipments."),
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(handled);
+        Assert.Equal(503, context.Response.StatusCode);
+        using var body = await ReadBodyAsync(context);
+        Assert.Equal("Service not ready", body.RootElement.GetProperty("title").GetString());
+        Assert.DoesNotContain("branch", body.RootElement.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static (DefaultHttpContext Context, GlobalExceptionHandler Handler) Create(string environment)
     {
         var context = new DefaultHttpContext();

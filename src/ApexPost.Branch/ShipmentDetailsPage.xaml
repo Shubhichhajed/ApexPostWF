@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ApexPost.Branch.Controls"
+             x:Class="ApexPost.Branch.ShipmentDetailsPage" Title="Shipment details">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <HorizontalStackLayout Grid.Row="0" Padding="12" Spacing="8"><Button Text="Overview" Clicked="OverviewClicked" /><Button Text="Scan history" Clicked="ScansClicked" /><Button Text="Edit" Clicked="EditClicked" /></HorizontalStackLayout>
+    <Label Grid.Row="1" Text="{Binding Message}" TextColor="Crimson" Padding="12,0" />
+    <ContentView x:Name="ContentHost" Grid.Row="2" />
+  </Grid>
+</ContentPage>

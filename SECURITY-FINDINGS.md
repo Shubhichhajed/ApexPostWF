@@ -80,6 +80,7 @@ Screenshots: `docs/week6/sast-01-demo-sqli-found.png`, `sast-02-demo-xss-found.p
 | B-08 | Data exposure | `GET /api/v2/shipments` returns recipient name/phone/address to any courier | Minor | **Accepted risk** | – | Couriers need the delivery address and phone to deliver. Mitigations: short-lived tokens, `no-store`, masked logs. A production system would scope couriers to assigned routes (needs a route-assignment model that does not exist yet). |
 | B-09 | Log injection | `X-Correlation-Id` header | Minor | **Fixed** | `0df7b77` | Only `^[A-Za-z0-9._-]{1,64}$` is accepted; anything else (CR/LF, markup) is replaced by the trace ID. Tests: `CorrelationIdTests`. |
 | B-10 | Cookies | Admin panel session cookie | – | Built in | `f6c2904` | `HttpOnly`, `Secure`, `SameSite=Strict`, encrypted (Data Protection), lifetime = JWT expiry, not sliding. Web MVC cookie (Week 2): `HttpOnly`, `Secure`, `SameSite=Lax`. |
+| B-12 | Error handling | `POST /api/v2/shipments` with no branch seeded (`ShipmentService.cs:66`) | Low | **Fixed** (re-test pending) | branch `week6-burp-a3` | Burp session: returned an unhandled 500. Now throws `ServiceNotReadyException`, which `GlobalExceptionHandler` maps to **503 "Service not ready"**; the configuration detail is only shown in Development. Test: `GlobalExceptionHandlerTests.TryHandleAsync_ServiceNotReadyInProduction_Returns503WithoutConfigurationDetail`. |
 | B-11 | Open redirect | Admin `/login?ReturnUrl=` | – | Built in | `f6c2904` | Only local paths are followed (`//host`, `/\host`, `https://…` rejected). Tests: `SafeReturnUrl_OnlyAllowsLocalPaths`. |
 
 ## 4. Burp testing (A3)
@@ -92,24 +93,30 @@ For every row: **Request** (method + path + the changed part), **Expected**, **A
 
 | ID | Tool | Request (summary) | Expected | Actual | Vulnerable? Fix → re-test |
 |---|---|---|---|---|---|
-| AUTH-1 | Repeater | `GET /api/v2/shipments`, no `Authorization` | 401 ProblemDetails, `WWW-Authenticate: Bearer` | TO FILL | |
-| AUTH-2 | Repeater | same with an expired token (`/dev/token` `lifetimeMinutes:1`, wait) | 401, `error="invalid_token", error_description="The token has expired"` | TO FILL | |
-| AUTH-3 | Decoder + Repeater | payload `role` changed Courier→Admin, old signature kept | 401 | TO FILL | |
-| AUTH-4 | Decoder + Repeater | `alg:none` token, empty signature | 401 | TO FILL | |
-| AUTH-5 | Repeater | partner endpoint without `X-Api-Key` | 401 | TO FILL | |
-| AUTH-6 | Repeater | partner endpoint, wrong key | 401 | TO FILL | |
-| AUTH-7 | Repeater ×6 | wrong password 6 times in a minute | 401 ×5, then 429 + `Retry-After: 60` | TO FILL | |
+| AUTH-1 | Repeater | `GET /api/v2/shipments`, no `Authorization` | 401 ProblemDetails, `WWW-Authenticate: Bearer` | 401 `Unauthorized` (application/problem+json), `WWW-Authenticate: Bearer`, detail "A valid bearer token is required." | Not vulnerable. [burp-01](docs/week6/burp-01-auth-1-missing-jwt.png) |
+| AUTH-2 | Repeater | same with an expired token (`/dev/token` `lifetimeMinutes:1`, wait) | 401, `error="invalid_token", error_description="The token has expired"` | 401, `WWW-Authenticate: Bearer error="invalid_token", error_description="The token has expired"`, detail "The access token has expired." (token `exp` 06:15:00 UTC, sent 06:18:52) | Not vulnerable. [burp-02](docs/week6/burp-02-auth-2-expired-jwt.png) |
+| AUTH-3 | Decoder + Repeater | payload `role` changed Courier→Admin, old signature kept | 401 | Decoder: payload role `Courier` → `Admin`, re-encoded, original signature kept. Response 401 `WWW-Authenticate: Bearer` – shipment not created | Not vulnerable (signature check). [decoder before](docs/week6/burp-03a-decoder-courier-payload.png), [decoder after](docs/week6/burp-03b-decoder-tampered-role-admin.png), [repeater](docs/week6/burp-04-auth-3-tampered-jwt.png) |
+| AUTH-4 | Decoder + Repeater | `alg:none` token, empty signature | 401 | 401 `WWW-Authenticate: Bearer` (header `{"alg":"none"}`, Admin role claim, empty signature) | Not vulnerable (unsigned tokens rejected). [burp-05](docs/week6/burp-05-auth-4-alg-none.png) |
+| AUTH-5 | Repeater | partner endpoint without `X-Api-Key` | 401 | 401, `WWW-Authenticate: ApiKey header="X-Api-Key"`, title "Invalid or missing partner API key" | Not vulnerable. [burp-06](docs/week6/burp-06-auth-5-partner-key-missing.png) |
+| AUTH-6 | Repeater | partner endpoint, wrong key | 401 | 401, same response as AUTH-5 (no hint whether the key exists) | Not vulnerable. [burp-07](docs/week6/burp-07-auth-6-partner-key-wrong.png) |
+| AUTH-7 | Repeater ×6 | wrong password 6 times in a minute | 401 ×5, then 429 + `Retry-After: 60` | Attempts 1–5: 401 "Invalid credentials"; attempt 6: **429 Too Many Requests**, `Retry-After: 60`, "Too many sign-in attempts" | Not vulnerable (B-07). [5th](docs/week6/burp-08a-auth-7-login-5th-attempt-401.png), [6th](docs/week6/burp-08-auth-7-login-6th-attempt-429.png) |
 | AUTHZ-1 | Repeater | other courier's token → `GET /shipments/{tn}/scans` | 200 with **empty** `scans` | TO FILL | **Before fix: all scans returned (B-03).** Re-test after `bb7ea23`: TO FILL |
 | AUTHZ-2 | Repeater | scan body `courierId` ≠ token claim | 403 | TO FILL | |
-| AUTHZ-3 | Repeater | Courier token → `POST /shipments` | 403 | TO FILL | |
+| AUTHZ-3 | Repeater | Courier token → `POST /shipments` | 403 | 403 `Forbidden`, "Your role is not permitted to perform this operation." | Not vulnerable. [burp-11](docs/week6/burp-11-authz-3-courier-create-403.png) |
 | AUTHZ-4 | Repeater | Manager token → `DELETE /shipments/{tn}` | 403 | TO FILL | |
-| AUTHZ-5 | Repeater | `POST /dev/token {"role":"SuperAdmin"}` | 400 (404 outside Development) | TO FILL | |
-| INJ-1 | Repeater | `?status=Created' OR '1'='1&city=x'; DROP TABLE Shipments;--` | 200, zero items, no 500 | TO FILL | |
-| INJ-2 | Repeater | `/shipments/APX-1' OR 1=1--` | 404 (route constraint) | TO FILL | |
+| AUTHZ-5 | Repeater | `POST /dev/token {"role":"SuperAdmin"}` | 400 (404 outside Development) | 400 "Invalid role" – "Role must be Courier or Admin." (Development; endpoint not mapped outside Development) | Not vulnerable. [burp-13](docs/week6/burp-13-authz-5-dev-token-superadmin-400.png) |
+| INJ-1 | Repeater | `?status=Created' OR '1'='1&city=x'; DROP TABLE Shipments;--` | 200, zero items, no 500 | 200, `items: []`, no 500. API log shows EF Core generated `WHERE 0 = 1` with `@p`/`@p0` parameters – the payload never became SQL text | Not vulnerable. [api log](docs/week6/burp-14a-inj-1-api-log-where-0-eq-1.png). Re-run with seeded rows pending (see note below) |
+| INJ-2 | Repeater | `/shipments/APX-1' OR 1=1--` | 404 (route constraint) | 404 `Not Found` (problem+json); API log: request rejected at routing, no DbCommand executed | Not vulnerable. [burp-15](docs/week6/burp-15-inj-2-sqli-route-404.png) |
 | INJ-3 | Repeater + browser | create with `<script>`/`<img onerror>` in name/address/notes, open it in the admin panel | 201; admin panel shows the text, no script runs | TO FILL | |
-| INJ-4 | Repeater | `X-Correlation-Id: abc%0d%0aFAKE` | header ignored; response ID = trace ID | TO FILL | |
-| HDR-1 | Proxy history | any API response | `nosniff`, CSP, `X-Frame-Options`, `no-store`, no `Server` | TO FILL | **Before fix: none present (B-06).** Re-test: TO FILL |
+| INJ-4 | Repeater | `X-Correlation-Id: abc%0d%0aFAKE` | header ignored; response ID = trace ID | 200 `Healthy`; response `X-Correlation-Id: fb22ca07…` is a server-generated trace ID – the injected value (`%0d%0a` + `<script>`) was ignored | Not vulnerable (B-09). [burp-17](docs/week6/burp-17-inj-4-correlation-header-injection.png) |
+| HDR-1 | Repeater | any API response | `nosniff`, CSP, `X-Frame-Options`, `no-store`, no `Server` | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `Cross-Origin-Resource-Policy: same-origin`; **no `Server` header**. No HSTS (Development, by design – see note) | **Before fix: none present (B-06).** Re-test after `bb7ea23`: all present. [burp-18](docs/week6/burp-18-hdr-1-api-security-headers.png) |
 | HDR-2 | Proxy history | Admin `/login` and post-login responses | CSP, `nosniff`, `DENY`; `Set-Cookie: ApexPost.Admin.Session=…; secure; samesite=strict; httponly`; HSTS when run with `ASPNETCORE_ENVIRONMENT=Staging` | TO FILL | |
 | HDR-3 | Proxy history | Web MVC login | `ApexPost.Auth` cookie `secure; samesite=lax; httponly`, CSP from `SecurityHeadersMiddleware` | TO FILL | |
+
+**Session details.** Burp Suite Community, Repeater/Decoder against `https://localhost:7001` (API running in Development from `dotnet run`), 15 Dec 2026 06:13–06:22 UTC. Tokens came from `POST /dev/token` (Admin; Courier `courier-demo-01`; Courier `courier-other-99`; a 1-minute Courier token for AUTH-2). Every token visible in a screenshot is a local development token that expired the same day.
+
+**Found during the session – B-12 (Low).** `POST /api/v2/shipments` against a database with no branches returned **500** with detail "No branch is configured. Seed at least one branch before creating shipments." No stack trace or connection detail leaks, but a configuration problem should not surface as an unhandled 500. **Fix:** a dedicated `ServiceNotReadyException` mapped to 503 ProblemDetails (detail hidden outside Development), with a unit test. **Re-test:** repeat the request against an unseeded database after restarting the API – expected 503 "Service not ready".
+
+**Rows still pending** (need the Web and Admin apps running and seeded data): AUTHZ-1 (IDOR re-test of B-03), AUTHZ-2, AUTHZ-4, INJ-3, HDR-2, HDR-3, and INJ-1 re-run against seeded rows.
 
 HSTS note: `UseHsts()` is intentionally off in Development (browsers cache HSTS for localhost). To see it in Burp, run the API/Admin with `ASPNETCORE_ENVIRONMENT=Staging` and the same user-secrets.

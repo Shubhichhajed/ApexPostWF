@@ -28,6 +28,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         {
             ShipmentNotFoundException => (StatusCodes.Status404NotFound, "Shipment not found"),
             ShipmentConflictException => (StatusCodes.Status409Conflict, "Shipment conflict"),
+            ServiceNotReadyException => (StatusCodes.Status503ServiceUnavailable, "Service not ready"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The resource was changed by another request"),
             BadHttpRequestException bad => (bad.StatusCode, "Bad request"),
             ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),

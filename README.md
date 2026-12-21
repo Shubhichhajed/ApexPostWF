@@ -276,3 +276,26 @@ dotnet test tests/ApexPost.Admin.Tests           # admin panel
 | ApexPost.Api.IntegrationTests | TO FILL | | |
 | ApexPost.Specs | TO FILL | | |
 
+
+### 9.6 AI usage (Week 6)
+
+| Tool | Used for | How the output was checked |
+|---|---|---|
+| Claude (Anthropic), Claude app with computer use, 15 Dec 2026 | A3: drove Burp Suite Community (Repeater, Decoder) against the locally running API and captured `docs/week6/burp-*.png`; filled the *Actual* and *Vulnerable?* columns of SECURITY-FINDINGS.md section 4; found B-12 and wrote its fix (`ServiceNotReadyException` → 503) and unit test | Every *Actual* value is copied from a real response of the local application and matches its screenshot; the fix is covered by `GlobalExceptionHandlerTests` |
+| GitHub Copilot (Visual Studio) | Week 5 test drafts | See [COPILOT-LOG.md](COPILOT-LOG.md) |
+
+## 10. Week 7–8 MAUI Branch App
+
+Start the API on Windows or Android. The MAUI app uses its typed `ApexPost.Client` generated from `contracts/v2.json` and never calls raw HTTP from Views or ViewModels.
+
+```powershell
+dotnet run --project src/ApexPost.Api --launch-profile ApexPost.Api
+dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-windows10.0.19041.0
+dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android
+```
+
+- Windows API address: `https://localhost:7001/`
+- Android emulator API address: `http://10.0.2.2:5001/` (the emulator uses the host PC loopback through `10.0.2.2`)
+- Android Development traffic uses the HTTP launch profile because the emulator does not trust the development HTTPS certificate.
+
+Design and navigation details are in [MAUI-DESIGN.md](MAUI-DESIGN.md). Screenshot locations are under [docs/week7-8](docs/week7-8/). GitHub Copilot was used for project creation, XAML/MVVM/API integration, and build repairs; implementation was checked against the lab statement and repository API contract.

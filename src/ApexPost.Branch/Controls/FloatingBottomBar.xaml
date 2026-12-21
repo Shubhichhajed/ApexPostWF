@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="ApexPost.Branch.Controls.FloatingBottomBar">
+  <Border HeightRequest="64" StrokeThickness="0" BackgroundColor="{DynamicResource SurfaceColor}" StrokeShape="RoundRectangle 16" Margin="12,4">
+    <Grid ColumnDefinitions="*,*,*" Padding="8,4">
+      <Button x:Name="DashboardButton" Grid.Column="0" Text="Dashboard" BackgroundColor="Transparent" TextColor="{DynamicResource MutedTextColor}" Clicked="DashboardClicked" />
+      <Button x:Name="ShipmentsButton" Grid.Column="1" Text="Shipments" BackgroundColor="Transparent" TextColor="{DynamicResource MutedTextColor}" Clicked="ShipmentsClicked" />
+      <Button x:Name="SettingsButton" Grid.Column="2" Text="Settings" BackgroundColor="Transparent" TextColor="{DynamicResource MutedTextColor}" Clicked="SettingsClicked" />
+    </Grid>
+  </Border>
+</ContentView>

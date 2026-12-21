@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ApexPost.Branch.Controls"
+             x:Class="ApexPost.Branch.SettingsPage" Title="Settings">
+  <Grid RowDefinitions="*,Auto">
+    <VerticalStackLayout Grid.Row="0" Padding="16" Spacing="16">
+      <Label Text="Display" FontSize="22" FontAttributes="Bold" />
+      <Grid ColumnDefinitions="*,Auto"><Label Text="Dark theme" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding IsDark, Mode=TwoWay}" /></Grid>
+      <Label Text="Signed in as" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding DisplayName}" FontAttributes="Bold" />
+      <Label Text="API address" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding ApiAddress}" FontAttributes="Bold" />
+      <Button Text="Sign out" Command="{Binding SignOutCommand}" />
+    </VerticalStackLayout>
+    <controls:FloatingBottomBar Grid.Row="1" ActiveRoute="settings" />
+  </Grid>
+</ContentPage>

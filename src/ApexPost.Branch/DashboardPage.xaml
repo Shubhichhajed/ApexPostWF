@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ApexPost.Branch.Controls"
+             x:Class="ApexPost.Branch.DashboardPage" Title="Dashboard">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <ScrollView Grid.Row="1">
+      <VerticalStackLayout Padding="16" Spacing="12">
+        <Label Text="Today" FontSize="24" FontAttributes="Bold" />
+        <Grid ColumnDefinitions="{OnIdiom Phone='*,*', Desktop='*,*,*,*'}" RowSpacing="10" ColumnSpacing="10">
+          <controls:StatCard Grid.Column="0" Title="Today's shipments" Value="{Binding TodayCount}" />
+          <controls:StatCard Grid.Column="1" Title="In transit" Value="{Binding InTransitCount}" />
+          <controls:StatCard Grid.Column="2" Title="Delivered" Value="{Binding DeliveredCount}" />
+          <controls:StatCard Grid.Column="3" Title="Failed" Value="{Binding FailedCount}" />
+        </Grid>
+        <Label Text="{Binding Message}" TextColor="Crimson" />
+        <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="Start">
+          <Button Text="View shipments" Command="{Binding LoadCommand}" WidthRequest="150" Margin="4" />
+          <Button Text="New shipment" Clicked="NewShipmentClicked" WidthRequest="150" Margin="4" />
+        </FlexLayout>
+      </VerticalStackLayout>
+    </ScrollView>
+    <controls:FloatingBottomBar Grid.Row="2" ActiveRoute="dashboard" />
+  </Grid>
+</ContentPage>

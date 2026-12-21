@@ -1,0 +1,1 @@
+Place Android and Windows screenshots here, for light and dark themes and for the required 400, 409, 403, and session-expired scenarios. Capture against the live ApexPost API. Recommended names: android-login-light.png, windows-dashboard-dark.png, validation-400.png, conflict-409.png, forbidden-403.png, session-expired.png.
