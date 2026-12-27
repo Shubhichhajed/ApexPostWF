@@ -15,6 +15,8 @@ public partial class FloatingBottomBar : ContentView
     private static void ShipmentsButtonTextColor(FloatingBottomBar bar, bool active) => bar.ShipmentsButton.TextColor = active ? (Color)Application.Current!.Resources["PrimaryColor"] : (Color)Application.Current!.Resources["MutedTextColor"];
     private static void SettingsButtonTextColor(FloatingBottomBar bar, bool active) => bar.SettingsButton.TextColor = active ? (Color)Application.Current!.Resources["PrimaryColor"] : (Color)Application.Current!.Resources["MutedTextColor"];
 
+    private async void ScanClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync("scanner?purpose=find");
+
     private async void DashboardClicked(object? sender, EventArgs e)
     {
         if (ActiveRoute != "dashboard")

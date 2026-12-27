@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:behaviors="clr-namespace:ApexPost.Branch.Behaviors"
+             x:Class="ApexPost.Branch.ScannerPage" x:DataType="vm:ScannerViewModel" Title="Scan shipment">
+  <Grid RowDefinitions="*,Auto,Auto,Auto" Padding="16" RowSpacing="12">
+    <Grid Grid.Row="0">
+      <zxing:CameraBarcodeReaderView x:Name="CameraReader" BarcodesDetected="OnBarcodesDetected" IsDetecting="True" />
+      <Border WidthRequest="260" HeightRequest="150" Stroke="White" StrokeThickness="3" BackgroundColor="Transparent" HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+      <Label x:Name="CameraUnavailableLabel" Text="Scanner not available on this device. Enter a tracking number below." HorizontalOptions="Center" VerticalOptions="Center" HorizontalTextAlignment="Center" BackgroundColor="{DynamicResource SurfaceColor}" Padding="12" IsVisible="False" />
+    </Grid>
+    <HorizontalStackLayout Grid.Row="1" Spacing="10" HorizontalOptions="Center">
+      <Label Text="{Binding StatusMessage}" VerticalOptions="Center" />
+      <Button Text="Torch" Clicked="TorchClicked" IsEnabled="{Binding CameraSupported}" />
+    </HorizontalStackLayout>
+    <Label Grid.Row="2" Text="{Binding BagCount, StringFormat='Bag count: {0}'}" IsVisible="{Binding IsBagMode}" HorizontalOptions="Center" />
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <Entry Placeholder="APX-12345678" Text="{Binding ManualTrackingNumber, Mode=TwoWay}"><Entry.Behaviors><behaviors:TrackingNumberBehavior /></Entry.Behaviors></Entry>
+      <Button Grid.Column="1" Text="Use" Command="{Binding ManualScanCommand}" />
+    </Grid>
+  </Grid>
+</ContentPage>

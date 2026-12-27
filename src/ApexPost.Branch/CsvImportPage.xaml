@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:models="clr-namespace:ApexPost.Branch.Models"
+             x:Class="ApexPost.Branch.CsvImportPage" x:DataType="vm:CsvImportViewModel" Title="CSV import">
+  <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="16" RowSpacing="8">
+    <Button Grid.Row="0" Text="Choose .csv" Command="{Binding PickCsvCommand}" HorizontalOptions="Start" />
+    <Label Grid.Row="1" Text="{Binding Message}" />
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto"><Label Text="{Binding ProgressText}" VerticalOptions="Center" /><HorizontalStackLayout Grid.Column="1"><Button Text="Import valid rows" Command="{Binding ImportCommand}" BackgroundColor="{Binding IsBusy, Converter={StaticResource BusyButtonColorConverter}}" /><Button Text="Cancel" Command="{Binding CancelImportCommand}" IsVisible="{Binding IsBusy}" /></HorizontalStackLayout></Grid>
+    <CollectionView Grid.Row="3" ItemsSource="{Binding Groups}" IsGrouped="True" EmptyView="Choose a CSV file to preview valid and invalid rows">
+      <CollectionView.GroupHeaderTemplate><DataTemplate x:DataType="models:CsvImportGroup"><Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" Padding="4,10" /></DataTemplate></CollectionView.GroupHeaderTemplate>
+      <CollectionView.ItemTemplate><DataTemplate x:DataType="models:CsvImportRow"><Border Padding="10" Margin="0,3" Style="{StaticResource Card}"><VerticalStackLayout><Label Text="{Binding TrackingNumber}" FontAttributes="Bold" /><Label Text="{Binding RecipientName}" /><Label Text="{Binding State}" TextColor="{Binding State, Converter={StaticResource CsvRowStateToColorConverter}}" /><Label Text="{Binding Reason}" TextColor="Crimson" /></VerticalStackLayout></Border></DataTemplate></CollectionView.ItemTemplate>
+    </CollectionView>
+  </Grid>
+</ContentPage>

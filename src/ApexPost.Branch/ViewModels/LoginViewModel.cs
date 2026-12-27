@@ -1,43 +1,49 @@
-using ApexPost.Branch.MVVM;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ApexPost.Branch.Services;
 
 namespace ApexPost.Branch.ViewModels;
 
-public class LoginViewModel : ObservableObject
+public partial class LoginViewModel : ObservableObject
 {
     private readonly IShipmentDataService _service;
-    private string _email = string.Empty, _password = string.Empty, _message = string.Empty;
-    private bool _isBusy, _canRetry;
 
-    public LoginViewModel(IShipmentDataService service)
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    public partial string Email { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    public partial string Password { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Message { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanRetry { get; set; }
+
+    public LoginViewModel(IShipmentDataService service, string? sessionMessage = null)
     {
         _service = service;
-        SignInCommand = new AsyncRelayCommand(async _ => await SignInAsync(), _ => CanSignIn);
+        Message = sessionMessage ?? string.Empty;
     }
 
-    public string Email
-    {
-        get => _email;
-        set { if (SetProperty(ref _email, value)) { RaiseSignInCanExecute(); } }
-    }
-    public string Password { get => _password; set { if (SetProperty(ref _password, value)) { RaiseSignInCanExecute(); } } }
-    public string Message { get => _message; set => SetProperty(ref _message, value); }
-    public bool IsBusy { get => _isBusy; set => SetProperty(ref _isBusy, value); }
-    public bool CanRetry { get => _canRetry; private set => SetProperty(ref _canRetry, value); }
-    public AsyncRelayCommand SignInCommand { get; }
     private bool CanSignIn => !string.IsNullOrWhiteSpace(Email) && !string.IsNullOrWhiteSpace(Password) && !IsBusy;
-    private void RaiseSignInCanExecute() => SignInCommand.RaiseCanExecuteChanged();
 
-    public async Task SignInAsync()
+    [RelayCommand(CanExecute = nameof(CanSignIn), AllowConcurrentExecutions = false)]
+    private async Task SignInAsync()
     {
-        if (IsBusy) { return; }
         IsBusy = true;
         CanRetry = false;
         Message = string.Empty;
         try
         {
             var result = await _service.SignInAsync(Email, Password);
-            if (result.Succeeded) { App.SetRootPage(new AppShell(_service)); }
+            if (result.Succeeded) { App.SetRootPage(new AppShell()); }
             else { Message = result.Message ?? "Sign-in failed"; }
         }
         catch (AppApiException ex)
@@ -51,6 +57,6 @@ public class LoginViewModel : ObservableObject
             };
             CanRetry = ex.StatusCode == 0 || ex.StatusCode >= 500;
         }
-        finally { IsBusy = false; RaiseSignInCanExecute(); }
+        finally { IsBusy = false; }
     }
 }

@@ -2,12 +2,16 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:ApexPost.Branch.Controls"
-             x:Class="ApexPost.Branch.ShipmentDetailsPage" Title="Shipment details">
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:models="clr-namespace:ApexPost.Branch.Models"
+             x:Class="ApexPost.Branch.ShipmentDetailsPage" x:DataType="vm:ShipmentDetailsViewModel" Title="Shipment details">
   <Grid RowDefinitions="Auto,Auto,Auto,*">
     <FlexLayout Grid.Row="0" Padding="12" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
       <Button Text="Overview" Command="{Binding ShowOverviewCommand}" Margin="4" />
       <Button Text="Scans" Command="{Binding ShowScansCommand}" Margin="4" />
       <Button Text="Edit" Command="{Binding EditCommand}" Margin="4" />
+      <Button Text="Receive at counter" Command="{Binding ReceiveAtCounterCommand}" Margin="4" />
+      <Button Text="Print label" Command="{Binding ShowLabelCommand}" Margin="4" />
     </FlexLayout>
     <Label Grid.Row="1" Text="{Binding Message}" TextColor="Crimson" Padding="12,0" />
     <HorizontalStackLayout Grid.Row="2" Padding="12,4" Spacing="8">
@@ -15,7 +19,8 @@
       <Button Text="Retry" Command="{Binding LoadCommand}" IsVisible="{Binding CanRetry}" />
     </HorizontalStackLayout>
     <ScrollView Grid.Row="3" IsVisible="{Binding IsOverviewSelected}">
-      <Grid Padding="16" RowSpacing="12" ColumnSpacing="12" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto">
+      <VerticalStackLayout Padding="16" Spacing="10">
+      <Grid RowSpacing="12" ColumnSpacing="12" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto">
         <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4"><Label Text="Tracking" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding Shipment.TrackingNumber}" FontAttributes="Bold" /></VerticalStackLayout>
         <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4"><Label Text="Status" TextColor="{DynamicResource MutedTextColor}" /><controls:StatusBadge Status="{Binding Shipment.Status}" /></VerticalStackLayout>
         <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4"><Label Text="Recipient" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding Shipment.RecipientName}" FontAttributes="Bold" /></VerticalStackLayout>
@@ -24,10 +29,15 @@
         <VerticalStackLayout Grid.Row="3" Grid.Column="0" Spacing="4"><Label Text="City" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding Shipment.RecipientCity}" FontAttributes="Bold" /></VerticalStackLayout>
         <VerticalStackLayout Grid.Row="3" Grid.Column="1" Spacing="4"><Label Text="Weight" TextColor="{DynamicResource MutedTextColor}" /><Label Text="{Binding Shipment.Weight, StringFormat='{}{0:0.##} kg'}" /></VerticalStackLayout>
       </Grid>
+      <Label Text="Counter intake records" FontAttributes="Bold" FontSize="18" />
+      <CollectionView ItemsSource="{Binding Intakes}" HeightRequest="230" EmptyView="No local counter intake records">
+        <CollectionView.ItemTemplate><DataTemplate x:DataType="models:IntakeRecord"><Border Padding="10" Margin="0,3" Style="{StaticResource Card}"><Grid ColumnDefinitions="100,*" ColumnSpacing="10"><Image Source="{Binding PhotoPath}" Aspect="AspectFill" HeightRequest="90" WidthRequest="100" /><VerticalStackLayout Grid.Column="1"><Label Text="{Binding Condition}" FontAttributes="Bold" /><Label Text="{Binding ReceivedAt, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" /><Label Text="{Binding LocationName}" FontSize="12" /><Label Text="{Binding Notes}" /></VerticalStackLayout></Grid></Border></DataTemplate></CollectionView.ItemTemplate>
+      </CollectionView>
+      </VerticalStackLayout>
     </ScrollView>
     <CollectionView Grid.Row="3" IsVisible="{Binding IsScansSelected}" ItemsSource="{Binding Scans}" EmptyView="No scan history">
       <CollectionView.ItemTemplate>
-        <DataTemplate>
+        <DataTemplate x:DataType="models:ScanModel">
           <Border Margin="12,5" Style="{StaticResource Card}">
             <VerticalStackLayout Spacing="4">
               <Label Text="{Binding ScanType}" FontAttributes="Bold" />

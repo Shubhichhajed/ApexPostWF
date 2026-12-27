@@ -169,10 +169,13 @@ app.UseMiddleware<ApiSecurityHeadersMiddleware>();
 app.UseExceptionHandler();
 // 2. Empty error responses (404 from routing, 405, 415) get a ProblemDetails body.
 app.UseStatusCodePages();
-// 3. Transport security: HSTS outside Development, HTTP -> HTTPS everywhere.
+// 3. Production enforces HTTPS. Development also serves HTTP for Android emulators,
+// which cannot validate the host's localhost development certificate at 10.0.2.2.
 if (!app.Environment.IsDevelopment())
+{
     app.UseHsts();
-app.UseHttpsRedirection();
+    app.UseHttpsRedirection();
+}
 // 4. Routing selects the endpoint so the next middleware can read its metadata.
 app.UseRouting();
 // 4b. Endpoint-specific rate limits (sign-in).

@@ -11,6 +11,10 @@ public static class PlatformSetup
         {
             handler.PlatformView.Background = null;
         });
+        ButtonHandler.Mapper.AppendToMapping("ApexPostButtonText", (handler, view) =>
+        {
+            handler.PlatformView.SetAllCaps(false);
+        });
     }
 }
 #endif

@@ -15,6 +15,7 @@
     <PlatformTarget Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">x64</PlatformTarget>
     <EnableDefaultMauiItems>true</EnableDefaultMauiItems>
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+    <WarningsAsErrors>$(WarningsAsErrors);XC0022;XC0025</WarningsAsErrors>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
   </PropertyGroup>
@@ -22,6 +23,9 @@
   <ItemGroup>
     <ProjectReference Include="..\ApexPost.Client\ApexPost.Client.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.Maui" />
+    <PackageReference Include="ZXing.Net.Maui.Controls" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,5 +35,27 @@
 
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <MauiXaml Update="BagSummaryPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+    <MauiXaml Update="CsvImportPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+    <MauiXaml Update="Resources\Styles\LightTheme.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+    <MauiXaml Update="ScannerPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+    <MauiXaml Update="ShipmentLabelPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </MauiXaml>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="MVVM\" />
   </ItemGroup>
 </Project>

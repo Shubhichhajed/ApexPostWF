@@ -1,0 +1,11 @@
+[
+  { "name": "ApexPost Fort", "city": "Pune", "latitude": 18.5204, "longitude": 73.8567, "address": "1 Market Road, Shivajinagar" },
+  { "name": "ApexPost Camp", "city": "Pune", "latitude": 18.5140, "longitude": 73.8790, "address": "22 East Street, Camp" },
+  { "name": "ApexPost Kothrud", "city": "Pune", "latitude": 18.5074, "longitude": 73.8077, "address": "14 Paud Road, Kothrud" },
+  { "name": "ApexPost Pimpri", "city": "Pune", "latitude": 18.6298, "longitude": 73.7997, "address": "9 Station Road, Pimpri" },
+  { "name": "ApexPost Hadapsar", "city": "Pune", "latitude": 18.5089, "longitude": 73.9260, "address": "35 Solapur Road, Hadapsar" },
+  { "name": "ApexPost Andheri", "city": "Mumbai", "latitude": 19.1197, "longitude": 72.8468, "address": "7 Link Road, Andheri West" },
+  { "name": "ApexPost Dadar", "city": "Mumbai", "latitude": 19.0178, "longitude": 72.8478, "address": "16 Senapati Bapat Marg, Dadar" },
+  { "name": "ApexPost Thane", "city": "Thane", "latitude": 19.2183, "longitude": 72.9781, "address": "4 Station Road, Thane West" },
+  { "name": "ApexPost Nashik Road", "city": "Nashik", "latitude": 19.9975, "longitude": 73.7898, "address": "29 Main Road, Nashik" }
+]
