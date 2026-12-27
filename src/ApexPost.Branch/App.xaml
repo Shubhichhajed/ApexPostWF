@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:styles="clr-namespace:ApexPost.Branch"
+             xmlns:converters="clr-namespace:ApexPost.Branch.Converters"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="ApexPost.Branch.App">
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+        <styles:LightTheme />
         <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
       </ResourceDictionary.MergedDictionaries>
+      <FileImageSource x:Key="PhotoPlaceholder" File="parcel-placeholder.svg" />
+      <converters:PhotoPathToImageSourceConverter x:Key="PhotoPathToImageSourceConverter" Placeholder="{StaticResource PhotoPlaceholder}" />
+      <converters:CoordinatesToStringConverter x:Key="CoordinatesToStringConverter" />
+      <converters:DistanceToStringConverter x:Key="DistanceToStringConverter" />
+      <converters:CsvRowStateToColorConverter x:Key="CsvRowStateToColorConverter" />
+      <converters:BagCountToColorConverter x:Key="BagCountToColorConverter" />
+      <toolkit:IsNotNullConverter x:Key="IsNotNullConverter" />
+      <toolkit:IsNullConverter x:Key="IsNullConverter" />
+      <toolkit:BoolToObjectConverter x:Key="BusyButtonColorConverter" TrueObject="{StaticResource ErrorColor}" FalseObject="{StaticResource PrimaryColor}" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

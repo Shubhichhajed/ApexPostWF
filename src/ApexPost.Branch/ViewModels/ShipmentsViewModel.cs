@@ -1,56 +1,29 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ApexPost.Branch.Models;
-using ApexPost.Branch.MVVM;
 using ApexPost.Branch.Services;
 
 namespace ApexPost.Branch.ViewModels;
 
-public class ShipmentsViewModel : ObservableObject
+public partial class ShipmentsViewModel : ObservableObject
 {
-    private readonly IShipmentDataService _service;
-    private string _search = string.Empty, _status = string.Empty, _message = string.Empty;
-    private bool _isBusy, _canRetry;
     private int _page = 1;
-    private bool _hasNext, _hasPrevious;
 
-    public ShipmentsViewModel(IShipmentDataService service)
-    {
-        _service = service;
-        Shipments = new ObservableCollection<ShipmentModel>();
-        StatusFilters = new[] { "All", "Created", "PickedUp", "InTransit", "OutForDelivery", "Delivered", "Failed" };
-        LoadCommand = new AsyncRelayCommand(async _ => await LoadAsync());
-        FilterCommand = new AsyncRelayCommand(async value =>
-        {
-            Status = value?.ToString() == "All" ? string.Empty : value?.ToString() ?? string.Empty;
-            _page = 1;
-            await LoadAsync();
-        });
-        NewShipmentCommand = new RelayCommand(async _ => await Shell.Current.GoToAsync("//new-shipment"));
-        NextCommand = new AsyncRelayCommand(async _ => { _page++; await LoadAsync(); }, _ => HasNext && !IsBusy);
-        PreviousCommand = new AsyncRelayCommand(async _ => { _page--; await LoadAsync(); }, _ => HasPrevious && !IsBusy);
-        OpenCommand = new RelayCommand(async parameter =>
-        {
-            if (parameter is ShipmentModel shipment) { await Shell.Current.Navigation.PushAsync(new ShipmentDetailsPage(_service, shipment)); }
-        });
-    }
+    [ObservableProperty] public partial ObservableCollection<ShipmentModel> Shipments { get; set; } = [];
+    [ObservableProperty] public partial string Search { get; set; } = string.Empty;
+    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
+    [ObservableProperty] public partial string Message { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+    [ObservableProperty] public partial bool CanRetry { get; set; }
+    [ObservableProperty] public partial bool HasNext { get; set; }
+    [ObservableProperty] public partial bool HasPrevious { get; set; }
+    [ObservableProperty] public partial ShipmentModel? SelectedShipment { get; set; }
 
-    public ObservableCollection<ShipmentModel> Shipments { get; }
-    public string[] StatusFilters { get; }
-    public string Search { get => _search; set { SetProperty(ref _search, value); _page = 1; } }
-    public string Status { get => _status; private set => SetProperty(ref _status, value); }
-    public string Message { get => _message; set => SetProperty(ref _message, value); }
-    public bool IsBusy { get => _isBusy; set { SetProperty(ref _isBusy, value); NextCommand.RaiseCanExecuteChanged(); PreviousCommand.RaiseCanExecuteChanged(); } }
-    public bool CanRetry { get => _canRetry; private set => SetProperty(ref _canRetry, value); }
-    public bool HasNext { get => _hasNext; set { SetProperty(ref _hasNext, value); NextCommand.RaiseCanExecuteChanged(); } }
-    public bool HasPrevious { get => _hasPrevious; set { SetProperty(ref _hasPrevious, value); PreviousCommand.RaiseCanExecuteChanged(); } }
-    public AsyncRelayCommand LoadCommand { get; }
-    public AsyncRelayCommand FilterCommand { get; }
-    public AsyncRelayCommand NextCommand { get; }
-    public AsyncRelayCommand PreviousCommand { get; }
-    public RelayCommand NewShipmentCommand { get; }
-    public RelayCommand OpenCommand { get; }
+    public string[] StatusFilters { get; } = ["All", "Created", "PickedUp", "InTransit", "OutForDelivery", "Delivered", "Failed"];
 
-    public async Task LoadAsync()
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task LoadAsync()
     {
         if (IsBusy) { return; }
         IsBusy = true;
@@ -58,18 +31,46 @@ public class ShipmentsViewModel : ObservableObject
         Message = string.Empty;
         try
         {
-            var result = await _service.GetShipmentsAsync(_page, 10, string.IsNullOrEmpty(Status) ? null : Status, string.IsNullOrEmpty(Search) ? null : Search);
-            Shipments.Clear();
-            foreach (var item in result.Items) { Shipments.Add(item); }
+            var result = await App.DataService.GetShipmentsAsync(_page, 10, string.IsNullOrEmpty(Status) ? null : Status, string.IsNullOrEmpty(Search) ? null : Search);
+            Shipments = new ObservableCollection<ShipmentModel>(result.Items);
             HasNext = result.HasNextPage;
             HasPrevious = result.HasPreviousPage;
             if (Shipments.Count == 0) { Message = "No shipments found"; }
         }
         catch (AppApiException ex)
         {
-            if (ex.StatusCode == 401) { await DashboardViewModel.ReturnToLoginAsync("Session expired"); }
+            if (ex.StatusCode == 401) { await MainThread.InvokeOnMainThreadAsync(() => App.SetRootPage(new LoginPage("Session expired"))); }
             else { Message = ex.Message; CanRetry = ex.StatusCode == 0 || ex.StatusCode >= 500; }
         }
         finally { IsBusy = false; }
     }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task FilterStatusAsync(string? selected)
+    {
+        Status = selected is null or "All" ? string.Empty : selected;
+        _page = 1;
+        await LoadAsync();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task OpenSelectedShipmentAsync()
+    {
+        if (SelectedShipment is null) { return; }
+        var number = Uri.EscapeDataString(SelectedShipment.TrackingNumber);
+        await Shell.Current.GoToAsync($"shipment-details?trackingNumber={number}");
+        SelectedShipment = null;
+    }
+
+    [RelayCommand]
+    private Task NewShipmentAsync() => Shell.Current.GoToAsync("//new-shipment");
+
+    [RelayCommand(CanExecute = nameof(HasPrevious), AllowConcurrentExecutions = false)]
+    private async Task PreviousAsync() { _page = Math.Max(1, _page - 1); await LoadAsync(); }
+
+    [RelayCommand(CanExecute = nameof(HasNext), AllowConcurrentExecutions = false)]
+    private async Task NextAsync() { _page++; await LoadAsync(); }
+
+    [RelayCommand]
+    private Task ScanAsync() => Shell.Current.GoToAsync("scanner?purpose=find");
 }

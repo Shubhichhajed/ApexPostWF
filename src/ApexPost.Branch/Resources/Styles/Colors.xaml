@@ -3,8 +3,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
   <Color x:Key="PrimaryColor">#512BD4</Color>
   <Color x:Key="SecondaryColor">#DFD8F7</Color>
-  <Color x:Key="PageBackgroundColor">#F5F5F8</Color>
-  <Color x:Key="SurfaceColor">#FFFFFF</Color>
-  <Color x:Key="TextColor">#202124</Color>
-  <Color x:Key="MutedTextColor">#777777</Color>
+  <Color x:Key="LightPageColor">#F5F5F8</Color>
+  <Color x:Key="DarkPageColor">#121212</Color>
+  <Color x:Key="LightSurfaceColor">#FFFFFF</Color>
+  <Color x:Key="DarkSurfaceColor">#1E1E1E</Color>
 </ResourceDictionary>

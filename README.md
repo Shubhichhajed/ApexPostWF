@@ -308,3 +308,16 @@ The dashboard/list FAB, filter chips, details Overview/Scans switch, bound edit 
 | GitHub Copilot in Visual Studio | XAML layout and MVVM refinements, field validation/retry wiring, platform-specific styles/handler setup, and documentation updates | Compared against the lab checklist and API contract; builds are run for the targeted MAUI frameworks. Authentication secrets and screenshots are not generated or committed by AI. |
 
 PR/branch status is verified against the repository on GitHub separately; a local feature branch is not evidence that a PR was opened or merged.
+
+## 11. Week 9 Branch Operations Toolkit
+
+Run the API as above, then build the MAUI app for Windows or Android:
+
+```powershell
+dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-windows10.0.19041.0
+dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android36.0
+```
+
+Week 9 adds the route-based scanner, local counter intake photo/GPS records, dispatch bags, ZXing-generated labels, CSV import, nearest-branch finder, and a FileSaver end-of-day report. Android requests camera/location access when needed. Windows uses manual scanning, optional-photo intake, a branch list without distances, and the system file picker/save dialog. The only added packages are `CommunityToolkit.Mvvm`, `CommunityToolkit.Maui`, and `ZXing.Net.Maui.Controls`.
+
+See [WEEK9-DESIGN.md](WEEK9-DESIGN.md) for routes, Toolkit migration, device fallbacks and API gaps; see [AI-USAGE-WEEK9.md](AI-USAGE-WEEK9.md) for the AI note. `samples/shipments.csv` has valid and invalid rows. `APX-10000001` is a duplicate candidate from repository test examples, not a verified live API conflict; confirm/replace it against the submission API. The student's own measurements and signed summary belong in `DECISIONS.md`; Android screenshots, personal label/trainer-code evidence and recording must be captured on the student's device and are not claimed as completed here.
