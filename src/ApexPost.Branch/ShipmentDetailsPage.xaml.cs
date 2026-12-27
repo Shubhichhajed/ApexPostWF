@@ -1,20 +1,18 @@
-using ApexPost.Branch.Models;
-using ApexPost.Branch.Services;
 using ApexPost.Branch.ViewModels;
 
 namespace ApexPost.Branch;
 
 public partial class ShipmentDetailsPage : ContentPage
 {
-    public ShipmentDetailsPage(IShipmentDataService service, ShipmentModel shipment)
+    public ShipmentDetailsPage()
     {
         InitializeComponent();
-        BindingContext = new ShipmentDetailsViewModel(service, shipment);
+        BindingContext = new ShipmentDetailsViewModel();
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (BindingContext is ShipmentDetailsViewModel vm) { await vm.LoadAsync(); }
+        if (BindingContext is ShipmentDetailsViewModel vm) { await vm.LoadCommand.ExecuteAsync(null); }
     }
 }

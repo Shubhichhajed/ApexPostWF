@@ -2,7 +2,8 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:markup="clr-namespace:ApexPost.Branch.MarkupExtensions"
-             x:Class="ApexPost.Branch.LoginPage"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             x:Class="ApexPost.Branch.LoginPage" x:DataType="vm:LoginViewModel"
              Title="Sign in">
   <ScrollView>
     <VerticalStackLayout x:Name="SignInForm" Spacing="16" Padding="{OnIdiom Phone='24', Desktop='48'}" VerticalOptions="Center">

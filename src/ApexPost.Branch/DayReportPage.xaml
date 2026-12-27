@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:models="clr-namespace:ApexPost.Branch.Models"
+             xmlns:pages="clr-namespace:ApexPost.Branch"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             x:Class="ApexPost.Branch.DayReportPage" x:Name="ReportPageRoot" x:DataType="vm:DayReportViewModel" Title="End-of-day report">
+  <ContentPage.Behaviors>
+    <toolkit:EventToCommandBehavior EventName="Appearing" BindingContext="{Binding Source={x:Reference ReportPageRoot}, Path=BindingContext, x:DataType=pages:DayReportPage}" Command="{Binding LoadCommand}" x:DataType="vm:DayReportViewModel" />
+  </ContentPage.Behaviors>
+  <ScrollView><VerticalStackLayout Padding="16" Spacing="12">
+    <Label Text="Today's counter intakes" FontSize="24" FontAttributes="Bold" />
+    <Label Text="{Binding Report.Date, StringFormat='Date: {0:yyyy-MM-dd}'}" />
+    <Label Text="{Binding Report.Total, StringFormat='Total: {0}'}" FontSize="20" />
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"><Label Text="{Binding Report.GoodCount, StringFormat='Good: {0}'}" /><Label Grid.Column="1" Text="{Binding Report.DamagedCount, StringFormat='Damaged: {0}'}" /><Label Grid.Row="1" Text="{Binding Report.WetCount, StringFormat='Wet: {0}'}" /><Label Grid.Row="1" Grid.Column="1" Text="{Binding Report.OpenedCount, StringFormat='Opened: {0}'}" /></Grid>
+    <Label Text="{Binding Message}" />
+    <Button Text="Save CSV report" Command="{Binding ExportCommand}" />
+  </VerticalStackLayout></ScrollView>
+</ContentPage>

@@ -1,38 +1,24 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ApexPost.Branch.Models;
-using ApexPost.Branch.MVVM;
 using ApexPost.Branch.Services;
 
 namespace ApexPost.Branch.ViewModels;
 
-public class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel : ObservableObject
 {
-    private readonly IShipmentDataService _service;
-    private bool _isBusy, _canRetry;
-    private string _message = string.Empty;
+    [ObservableProperty] public partial ObservableCollection<ShipmentModel> Shipments { get; set; } = [];
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+    [ObservableProperty] public partial bool CanRetry { get; set; }
+    [ObservableProperty] public partial string Message { get; set; } = string.Empty;
+    [ObservableProperty] public partial int TodayCount { get; set; }
+    [ObservableProperty] public partial int InTransitCount { get; set; }
+    [ObservableProperty] public partial int DeliveredCount { get; set; }
+    [ObservableProperty] public partial int FailedCount { get; set; }
 
-    public DashboardViewModel(IShipmentDataService service)
-    {
-        _service = service;
-        Shipments = new ObservableCollection<ShipmentModel>();
-        LoadCommand = new AsyncRelayCommand(async _ => await LoadAsync());
-        NewShipmentCommand = new RelayCommand(async _ => await Shell.Current.GoToAsync("//new-shipment"));
-        ViewShipmentsCommand = new RelayCommand(async _ => await Shell.Current.GoToAsync("//shipments"));
-    }
-
-    public ObservableCollection<ShipmentModel> Shipments { get; }
-    public bool IsBusy { get => _isBusy; set => SetProperty(ref _isBusy, value); }
-    public bool CanRetry { get => _canRetry; private set => SetProperty(ref _canRetry, value); }
-    public string Message { get => _message; set => SetProperty(ref _message, value); }
-    public int TodayCount { get; private set; }
-    public int InTransitCount { get; private set; }
-    public int DeliveredCount { get; private set; }
-    public int FailedCount { get; private set; }
-    public AsyncRelayCommand LoadCommand { get; }
-    public RelayCommand NewShipmentCommand { get; }
-    public RelayCommand ViewShipmentsCommand { get; }
-
-    public async Task LoadAsync()
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task LoadAsync()
     {
         if (IsBusy) { return; }
         IsBusy = true;
@@ -40,28 +26,24 @@ public class DashboardViewModel : ObservableObject
         Message = string.Empty;
         try
         {
-            var result = await _service.GetShipmentsAsync(1, 50, null, null);
-            Shipments.Clear();
-            foreach (var item in result.Items) { Shipments.Add(item); }
-            TodayCount = Shipments.Count(s => s.CreatedAtUtc.Date == DateTimeOffset.UtcNow.Date);
-            InTransitCount = Shipments.Count(s => s.Status is "InTransit" or "PickedUp" or "OutForDelivery");
-            DeliveredCount = Shipments.Count(s => s.Status == "Delivered");
-            FailedCount = Shipments.Count(s => s.Status == "Failed");
-            RaisePropertyChanged(nameof(TodayCount));
-            RaisePropertyChanged(nameof(InTransitCount));
-            RaisePropertyChanged(nameof(DeliveredCount));
-            RaisePropertyChanged(nameof(FailedCount));
+            var result = await App.DataService.GetShipmentsAsync(1, 50, null, null);
+            Shipments = new ObservableCollection<ShipmentModel>(result.Items);
+            TodayCount = Shipments.Count(item => item.CreatedAtUtc.Date == DateTimeOffset.UtcNow.Date);
+            InTransitCount = Shipments.Count(item => item.Status is "InTransit" or "PickedUp" or "OutForDelivery");
+            DeliveredCount = Shipments.Count(item => item.Status == "Delivered");
+            FailedCount = Shipments.Count(item => item.Status == "Failed");
         }
         catch (AppApiException ex)
         {
-            if (ex.StatusCode == 401) { await ReturnToLoginAsync(ex.Message); }
+            if (ex.StatusCode == 401) { await MainThread.InvokeOnMainThreadAsync(() => App.SetRootPage(new LoginPage("Session expired"))); }
             else { Message = ex.Message; CanRetry = ex.StatusCode == 0 || ex.StatusCode >= 500; }
         }
         finally { IsBusy = false; }
     }
 
-    public static async Task ReturnToLoginAsync(string message)
-    {
-        await MainThread.InvokeOnMainThreadAsync(() => App.SetRootPage(new LoginPage(message)));
-    }
+    [RelayCommand]
+    private Task NewShipmentAsync() => Shell.Current.GoToAsync("//new-shipment");
+
+    [RelayCommand]
+    private Task ViewShipmentsAsync() => Shell.Current.GoToAsync("//shipments");
 }

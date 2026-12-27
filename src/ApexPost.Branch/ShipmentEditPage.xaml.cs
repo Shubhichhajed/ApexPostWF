@@ -1,20 +1,20 @@
-using ApexPost.Branch.Models;
-using ApexPost.Branch.Services;
 using ApexPost.Branch.ViewModels;
 
 namespace ApexPost.Branch;
 
 public partial class ShipmentEditPage : ContentPage
 {
-    public ShipmentEditPage(IShipmentDataService? service = null, ShipmentModel? shipment = null)
+    public ShipmentEditPage()
     {
         InitializeComponent();
-        BindingContext = new ShipmentEditViewModel(service ?? App.DataService, shipment);
+        BindingContext = new ShipmentEditViewModel();
     }
 
-    private async void CancelClicked(object? sender, EventArgs e)
+    protected override async void OnAppearing()
     {
-        if (Navigation.NavigationStack.Count > 1) { await Navigation.PopAsync(); }
-        else { await Shell.Current.GoToAsync("//shipments"); }
+        base.OnAppearing();
+        if (BindingContext is ShipmentEditViewModel vm) { await vm.LoadCommand.ExecuteAsync(null); }
     }
+
+    private async void CancelClicked(object? sender, EventArgs e) => await Shell.Current.GoToAsync("..");
 }

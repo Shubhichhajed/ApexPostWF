@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:models="clr-namespace:ApexPost.Branch.Models"
+             x:Class="ApexPost.Branch.DispatchBagPage" x:DataType="vm:DispatchBagViewModel" Title="Dispatch bag">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16" RowSpacing="10">
+    <HorizontalStackLayout Grid.Row="0" Spacing="12"><Label Text="{Binding ItemCount, StringFormat='{}{0} items'}" TextColor="{Binding CountColor}" FontAttributes="Bold" FontSize="18" /><Label Text="{Binding BagLimit, StringFormat='Limit: {0}'}" VerticalOptions="Center" /></HorizontalStackLayout>
+    <VerticalStackLayout Grid.Row="1" Spacing="8"><Button Text="Scan into bag" Command="{Binding ScanCommand}" /><Label Text="{Binding StatusMessage}" TextColor="{Binding FeedbackColor}" /></VerticalStackLayout>
+    <CollectionView Grid.Row="2" ItemsSource="{Binding Groups}" IsGrouped="True" EmptyView="No shipments scanned yet">
+      <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Vertical" ItemSpacing="6" /></CollectionView.ItemsLayout>
+      <CollectionView.GroupHeaderTemplate><DataTemplate x:DataType="models:DispatchBagGroup"><Label Text="{Binding Name}" FontAttributes="Bold" Padding="4,8" /></DataTemplate></CollectionView.GroupHeaderTemplate>
+      <CollectionView.ItemTemplate><DataTemplate x:DataType="models:ShipmentModel"><Border Padding="12" Style="{StaticResource Card}"><Grid ColumnDefinitions="*,Auto"><VerticalStackLayout><Label Text="{Binding TrackingNumber}" FontAttributes="Bold" /><Label Text="{Binding RecipientCity}" /></VerticalStackLayout><Label Grid.Column="1" Text="{Binding Weight, StringFormat='{}{0:0.##} kg'}" VerticalOptions="Center" /></Grid></Border></DataTemplate></CollectionView.ItemTemplate>
+    </CollectionView>
+    <Button Grid.Row="3" Text="Close bag" Command="{Binding CloseBagCommand}" />
+  </Grid>
+</ContentPage>

@@ -1,0 +1,14 @@
+TrackingNumber,Weight,RecipientName,RecipientPhone,RecipientAddress,RecipientCity,Notes
+APX-10000001,2.5,Alex Morgan,+1-555-0101,10 Market Road,Springfield,Potential duplicate sample row - verify against API data
+APX-91000001,1.2,Asha Patel,+91-90000-0001,12 Park Street,Mumbai,Fragile
+APX-91000002,3.0,Rahul Shah,+91-90000-0002,8 Lake Road,Pune,Leave at reception
+APX-91000003,0.8,Meera Iyer,+91-90000-0003,4 Green Avenue,Chennai,
+APX-91000004,6.4,Arjun Rao,+91-90000-0004,19 Hill Street,Bengaluru,Handle with care
+APX-91000005,2.1,Sana Khan,+91-90000-0005,5 River Lane,Hyderabad,
+APX-91000006,4.0,Vikram Das,+91-90000-0006,31 Main Road,Kolkata,Call on arrival
+APX-91000007,1.5,Neha Joshi,+91-90000-0007,7 Station Road,Delhi,
+APX-91000008,2.8,Kabir Sen,+91-90000-0008,16 Market Road,Jaipur,
+invalid-tracking,1.0,Invalid Number,+91-90000-0009,2 North Road,Surat,Bad tracking number
+APX-91000010,not-a-weight,Invalid Weight,+91-90000-0010,3 East Road,Indore,Weight is not numeric
+APX-91000011,2.0,,+91-90000-0011,9 South Road,Nagpur,Recipient name is missing
+APX-91000012,2.0,Missing City,+91-90000-0012,11 West Road,,Recipient city is missing

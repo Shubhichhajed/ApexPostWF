@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:ApexPost.Branch.ViewModels"
+             xmlns:models="clr-namespace:ApexPost.Branch.Models"
+             x:Class="ApexPost.Branch.BagSummaryPage" x:DataType="vm:BagSummaryViewModel" Title="Bag summary">
+  <VerticalStackLayout Padding="16" Spacing="12">
+    <Label Text="Dispatch bag closed" FontSize="24" FontAttributes="Bold" />
+    <Label Text="{Binding Bag.Items.Count, StringFormat='{}{0} shipments'}" />
+    <Label Text="{Binding StartedAtText, StringFormat='Started: {0}'}" />
+    <Label Text="{Binding EndedAtText, StringFormat='Closed: {0}'}" />
+    <CollectionView ItemsSource="{Binding Bag.Items}" EmptyView="No bag details">
+      <CollectionView.ItemTemplate><DataTemplate x:DataType="models:ShipmentModel"><Border Padding="12" Style="{StaticResource Card}"><VerticalStackLayout><Label Text="{Binding TrackingNumber}" FontAttributes="Bold" /><Label Text="{Binding RecipientName}" /><Label Text="{Binding RecipientCity}" /></VerticalStackLayout></Border></DataTemplate></CollectionView.ItemTemplate>
+    </CollectionView>
+    <Button Text="Done" Clicked="DoneClicked" />
+  </VerticalStackLayout>
+</ContentPage>

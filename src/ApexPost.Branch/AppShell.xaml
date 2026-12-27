@@ -13,15 +13,15 @@
   </Shell.FlyoutHeader>
 
   <FlyoutItem Title="Dashboard" Route="dashboard">
-    <ShellContent Route="dashboard" ContentTemplate="{DataTemplate pages:DashboardPage}" />
+    <ShellContent Route="dashboard"><ShellContent.ContentTemplate><DataTemplate x:DataType="pages:DashboardPage"><pages:DashboardPage /></DataTemplate></ShellContent.ContentTemplate></ShellContent>
   </FlyoutItem>
   <FlyoutItem Title="Shipments" Route="shipments">
-    <ShellContent Route="shipments" ContentTemplate="{DataTemplate pages:ShipmentsPage}" />
+    <ShellContent Route="shipments"><ShellContent.ContentTemplate><DataTemplate x:DataType="pages:ShipmentsPage"><pages:ShipmentsPage /></DataTemplate></ShellContent.ContentTemplate></ShellContent>
   </FlyoutItem>
   <FlyoutItem Title="New Shipment" Route="new-shipment">
-    <ShellContent Route="new-shipment" ContentTemplate="{DataTemplate pages:ShipmentEditPage}" />
+    <ShellContent Route="new-shipment"><ShellContent.ContentTemplate><DataTemplate x:DataType="pages:ShipmentEditPage"><pages:ShipmentEditPage /></DataTemplate></ShellContent.ContentTemplate></ShellContent>
   </FlyoutItem>
   <FlyoutItem Title="Settings" Route="settings">
-    <ShellContent Route="settings" ContentTemplate="{DataTemplate pages:SettingsPage}" />
+    <ShellContent Route="settings"><ShellContent.ContentTemplate><DataTemplate x:DataType="pages:SettingsPage"><pages:SettingsPage /></DataTemplate></ShellContent.ContentTemplate></ShellContent>
   </FlyoutItem>
 </Shell>

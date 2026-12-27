@@ -11,6 +11,10 @@ public static class PlatformSetup
         {
             handler.PlatformView.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
         });
+        ButtonHandler.Mapper.AppendToMapping("ApexPostButtonCorner", (handler, view) =>
+        {
+            handler.PlatformView.CornerRadius = new Microsoft.UI.Xaml.CornerRadius(8);
+        });
     }
 }
 #endif
