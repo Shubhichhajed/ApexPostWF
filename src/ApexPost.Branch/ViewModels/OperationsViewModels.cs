@@ -29,8 +29,12 @@ public partial class ScannerViewModel : ObservableObject, IQueryAttributable
         if (query.TryGetValue("bagCount", out value) && int.TryParse(value.ToString(), out var count)) { BagCount = count; }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(CanExecute = nameof(CanManualScan), AllowConcurrentExecutions = false)]
     private Task ManualScanAsync() => ProcessScanAsync(ManualTrackingNumber);
+
+    private bool CanManualScan => Regex.IsMatch(ManualTrackingNumber?.Trim() ?? string.Empty, "^APX-[0-9]{8}$", RegexOptions.CultureInvariant);
+
+    partial void OnManualTrackingNumberChanged(string value) => ManualScanCommand.NotifyCanExecuteChanged();
 
     public async Task ProcessScanAsync(string? value)
     {
@@ -256,6 +260,16 @@ public partial class CsvImportViewModel : ObservableObject
     [ObservableProperty] public partial bool IsBusy { get; set; }
     [ObservableProperty] public partial int ImportedCount { get; set; }
 
+    private bool CanImport => !IsBusy && Groups.SelectMany(group => group).Any(row => row.State == "Valid");
+
+    partial void OnGroupsChanged(ObservableCollection<CsvImportGroup> value) => ImportCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        ImportCommand.NotifyCanExecuteChanged();
+        CancelImportCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickCsvAsync()
     {
@@ -277,7 +291,7 @@ public partial class CsvImportViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException) { Message = $"CSV could not be opened: {ex.Message}"; }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(CanExecute = nameof(CanImport), AllowConcurrentExecutions = false)]
     private async Task ImportAsync(CancellationToken cancellationToken)
     {
         var candidates = Groups.SelectMany(group => group).Where(row => row.State == "Valid").ToList();
@@ -386,7 +400,7 @@ public partial class CsvImportViewModel : ObservableObject
         return result;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsBusy))]
     private void CancelImport() => ImportCommand.Cancel();
 }
 
