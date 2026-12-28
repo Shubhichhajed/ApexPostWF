@@ -125,7 +125,7 @@ public partial class ShipmentEditViewModel : ObservableObject, IQueryAttributabl
     private async Task DeleteAsync()
     {
         if (_existing is null || IsBusy) { return; }
-        var confirmed = await Shell.Current.CurrentPage.DisplayAlertAsync("Delete shipment", $"Delete {_existing.TrackingNumber}?", "Delete", "Cancel");
+        var confirmed = await App.UserInteraction.DisplayAlertAsync("Delete shipment", $"Delete {_existing.TrackingNumber}?", "Delete", "Cancel");
         if (!confirmed) { return; }
         IsBusy = true;
         try { await App.DataService.DeleteAsync(_existing.TrackingNumber); await Shell.Current.GoToAsync("../..", true); }

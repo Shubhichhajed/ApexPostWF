@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600" role="img" aria-labelledby="title description">
+  <title id="title">ApexPost Week 9: D1-D8 implementation summary</title>
+  <desc id="description">A readable digital summary of the current app's design choices. It does not contain personal measurements or signature evidence.</desc>
+  <rect width="1200" height="1600" fill="#f3f6fb"/>
+  <rect x="0" y="0" width="1200" height="190" fill="#173b63"/>
+  <text x="64" y="76" fill="#ffffff" font-family="Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="2">APEXPOST LOGISTICS  |  WEEK 9</text>
+  <text x="64" y="132" fill="#ffffff" font-family="Arial, sans-serif" font-size="42" font-weight="700">Branch Operations Toolkit</text>
+  <text x="64" y="169" fill="#dbeafe" font-family="Arial, sans-serif" font-size="23">D1-D8 design choices · Digital, readable summary</text>
+
+  <g font-family="Arial, sans-serif">
+    <rect x="56" y="224" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="96" cy="268" r="23" fill="#1f6feb"/><text x="96" y="276" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D1</text>
+    <text x="132" y="276" fill="#173b63" font-size="25" font-weight="700">Barcode library</text>
+    <text x="82" y="322" fill="#263445" font-size="21"><tspan x="82" dy="0">Choice in app: ZXing.Net.Maui.Controls.</tspan><tspan x="82" dy="32">Scanner uses CameraBarcodeReaderView;</tspan><tspan x="82" dy="32">manual entry is the unsupported-camera fallback.</tspan></text>
+
+    <rect x="620" y="224" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="660" cy="268" r="23" fill="#1f6feb"/><text x="660" y="276" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D2</text>
+    <text x="696" y="276" fill="#173b63" font-size="25" font-weight="700">Photo quality and storage</text>
+    <text x="646" y="322" fill="#263445" font-size="21"><tspan x="646" dy="0">Choice in app: keep the captured image</tspan><tspan x="646" dy="32">without added compression in the private</tspan><tspan x="646" dy="32">AppDataDirectory/intake-photos folder.</tspan><tspan x="646" dy="32">Storage size and quality not measured here.</tspan></text>
+
+    <rect x="56" y="500" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="96" cy="544" r="23" fill="#1f6feb"/><text x="96" y="552" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D3</text>
+    <text x="132" y="552" fill="#173b63" font-size="25" font-weight="700">GPS accuracy and speed</text>
+    <text x="82" y="598" fill="#263445" font-size="21"><tspan x="82" dy="0">Choice in app: Medium accuracy.</tspan><tspan x="82" dy="32">Location request allows 12 seconds, with</tspan><tspan x="82" dy="32">a 15-second cancellation timeout; returned</tspan><tspan x="82" dy="32">accuracy and time are recorded when available.</tspan></text>
+
+    <rect x="620" y="500" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="660" cy="544" r="23" fill="#1f6feb"/><text x="660" y="552" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D4</text>
+    <text x="696" y="552" fill="#173b63" font-size="25" font-weight="700">Permission timing</text>
+    <text x="646" y="598" fill="#263445" font-size="21"><tspan x="646" dy="0">Choice in app: request camera/location</tspan><tspan x="646" dy="32">only when the related feature is used.</tspan><tspan x="646" dy="32">Explain the need first; after denial, offer</tspan><tspan x="646" dy="32">app settings and a feature fallback.</tspan></text>
+
+    <rect x="56" y="776" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="96" cy="820" r="23" fill="#1f6feb"/><text x="96" y="828" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D5</text>
+    <text x="132" y="828" fill="#173b63" font-size="25" font-weight="700">CSV import errors</text>
+    <text x="82" y="874" fill="#263445" font-size="21"><tspan x="82" dy="0">Choice in app: preview and skip invalid rows;</tspan><tspan x="82" dy="32">continue after row-level API errors. Show</tspan><tspan x="82" dy="32">400/409 errors per row; limit preview to</tspan><tspan x="82" dy="32">100 rows. Import measurements not supplied.</tspan></text>
+
+    <rect x="620" y="776" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="660" cy="820" r="23" fill="#1f6feb"/><text x="660" y="828" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D6</text>
+    <text x="696" y="828" fill="#173b63" font-size="25" font-weight="700">Objects or identifiers</text>
+    <text x="646" y="874" fill="#263445" font-size="21"><tspan x="646" dy="0">Choice in app: route shipment tracking</tspan><tspan x="646" dy="32">numbers and reload from API. Pass the</tspan><tspan x="646" dy="32">short-lived DispatchBag object to its summary;</tspan><tspan x="646" dy="32">return scanner values through Shell parameters.</tspan></text>
+
+    <rect x="56" y="1052" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="96" cy="1096" r="23" fill="#1f6feb"/><text x="96" y="1104" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D7</text>
+    <text x="132" y="1104" fill="#173b63" font-size="25" font-weight="700">Dispatch bag rules</text>
+    <text x="82" y="1150" fill="#263445" font-size="21"><tspan x="82" dy="0">Choice in app: default limit 20, configurable</tspan><tspan x="82" dy="32">from 1 to 100. Reject duplicate and unknown</tspan><tspan x="82" dy="32">tracking numbers; stop adding at capacity</tspan><tspan x="82" dy="32">and show accepted count and rejection feedback.</tspan></text>
+
+    <rect x="620" y="1052" width="524" height="252" rx="18" fill="#ffffff" stroke="#d4deea" stroke-width="2"/>
+    <circle cx="660" cy="1096" r="23" fill="#1f6feb"/><text x="660" y="1104" fill="#fff" text-anchor="middle" font-size="22" font-weight="700">D8</text>
+    <text x="696" y="1104" fill="#173b63" font-size="25" font-weight="700">Windows fallback</text>
+    <text x="646" y="1150" fill="#263445" font-size="21"><tspan x="646" dy="0">Choice in app: manual scan entry; intake</tspan><tspan x="646" dy="32">without photo/GPS; branches without distance.</tspan><tspan x="646" dy="32">CSV pick/import, labels and report save</tspan><tspan x="646" dy="32">remain available where platform APIs support.</tspan></text>
+  </g>
+
+  <rect x="56" y="1342" width="1088" height="184" rx="18" fill="#fff7e6" stroke="#e8c66a" stroke-width="2"/>
+  <text x="84" y="1387" fill="#704d00" font-family="Arial, sans-serif" font-size="23" font-weight="700">Evidence note</text>
+  <text x="84" y="1426" fill="#4a3a16" font-family="Arial, sans-serif" font-size="20"><tspan x="84" dy="0">This digital summary records implementation choices visible in the app; it contains no personal</tspan><tspan x="84" dy="30">device measurements, signature, or test results. Add your actual observations separately if</tspan><tspan x="84" dy="30">the trainer requires them. This file is not a handwritten-photo substitute.</tspan></text>
+  <text x="600" y="1562" fill="#617187" text-anchor="middle" font-family="Arial, sans-serif" font-size="17">ApexPost Branch Toolkit · Week 9 · Digital summary</text>
+</svg>

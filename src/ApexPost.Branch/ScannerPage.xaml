@@ -12,7 +12,7 @@
       <Label x:Name="CameraUnavailableLabel" Text="Scanner not available on this device. Enter a tracking number below." HorizontalOptions="Center" VerticalOptions="Center" HorizontalTextAlignment="Center" BackgroundColor="{DynamicResource SurfaceColor}" Padding="12" IsVisible="False" />
     </Grid>
     <HorizontalStackLayout Grid.Row="1" Spacing="10" HorizontalOptions="Center">
-      <Label Text="{Binding StatusMessage}" VerticalOptions="Center" />
+      <Label Text="{Binding StatusMessage}" TextColor="{Binding FeedbackColor}" VerticalOptions="Center" FontAttributes="Bold" />
       <Button Text="Torch" Clicked="TorchClicked" IsEnabled="{Binding CameraSupported}" />
     </HorizontalStackLayout>
     <Label Grid.Row="2" Text="{Binding BagCount, StringFormat='Bag count: {0}'}" IsVisible="{Binding IsBagMode}" HorizontalOptions="Center" />
