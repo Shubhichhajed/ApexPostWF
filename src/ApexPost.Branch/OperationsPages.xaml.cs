@@ -19,7 +19,7 @@ public partial class ScannerPage : ContentPage
     {
         base.OnAppearing();
         if (!App.DeviceFeatures.IsCameraSupported) { return; }
-        var granted = await App.DeviceFeatures.RequestScannerPermissionAsync(this);
+        var granted = await App.DeviceFeatures.RequestScannerPermissionAsync();
         CameraReader.IsDetecting = granted;
         CameraUnavailableLabel.IsVisible = !granted;
         if (!granted) { CameraUnavailableLabel.Text = "Camera permission is unavailable. Use manual entry or enable it in app settings."; }

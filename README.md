@@ -1,5 +1,7 @@
 # ApexPost Logistics Platform
 
+Repository: [Shubhichhajed/apexpostwf](https://github.com/Shubhichhajed/apexpostwf)
+
 .NET 10 / C# 14 solution for the ApexPost course project. Weeks 2–3 built the counter platform (MVC + SQL Server/EF Core 10). Week 4 adds the courier flow: **offline store → REST API → courier client**.
 
 | Project | What it is |
@@ -320,4 +322,16 @@ dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android36.0
 
 Week 9 adds the route-based scanner, local counter intake photo/GPS records, dispatch bags, ZXing-generated labels, CSV import, nearest-branch finder, and a FileSaver end-of-day report. Android requests camera/location access when needed. Windows uses manual scanning, optional-photo intake, a branch list without distances, and the system file picker/save dialog. The only added packages are `CommunityToolkit.Mvvm`, `CommunityToolkit.Maui`, and `ZXing.Net.Maui.Controls`.
 
-See [WEEK9-DESIGN.md](WEEK9-DESIGN.md) for routes, Toolkit migration, device fallbacks and API gaps; see [AI-USAGE-WEEK9.md](AI-USAGE-WEEK9.md) for the AI note. `samples/shipments.csv` has valid and invalid rows. `APX-10000001` is a duplicate candidate from repository test examples, not a verified live API conflict; confirm/replace it against the submission API. The student's own measurements and signed summary belong in `DECISIONS.md`; Android screenshots, personal label/trainer-code evidence and recording must be captured on the student's device and are not claimed as completed here.
+#### Capture the required 60–90 second Android screen recording
+
+There is no recording page in the app: capture the running app with Android's built-in Screen recorder (the app itself must remain visible in the video).
+
+1. Connect the Android phone to the API and launch the installed Branch app. Close notifications and avoid showing passwords, tokens, or unrelated personal information.
+2. Swipe down from the top of the phone twice to open Quick Settings. Tap **Screen record** (if missing, edit Quick Settings and add the tile). Choose audio options if desired, then start recording; wait for the countdown to finish.
+3. Demonstrate the required flow in one continuous take: scan a known shipment and show its details; choose **Receive at counter**, take a parcel photo, select a condition, record GPS, save, and show the intake on details; return and open **Dispatch bag**, scan three valid shipments, then close the bag and show the summary.
+4. Keep each screen visible long enough to read, but rehearse first so the whole demonstration is 60–90 seconds. Stop recording from the status bar/notification shade when finished.
+5. Review the video to confirm the scan and GPS steps actually completed. Copy the original recording to `docs/week9/branch-operations-demo.mp4` (or use the submission portal's requested filename/location). Do not fabricate or edit in test results; if a scan or GPS fix fails, record a truthful retry.
+
+The Android Screen recorder is a system feature, so its button/location varies by phone manufacturer and Android version. If the tile is absent, check the phone's built-in screen recording/Quick Settings options; a camera recording of another display is not equivalent to an app screen recording.
+
+See [WEEK9-DESIGN.md](WEEK9-DESIGN.md) for routes, Toolkit migration, device fallbacks, API gaps, and the current screenshot inventory; see [AI-USAGE-WEEK9.md](AI-USAGE-WEEK9.md) for the AI note. `samples/shipments.csv` has valid and invalid rows. `APX-10000001` is a duplicate candidate from repository test examples, not a verified live API conflict; confirm/replace it against the submission API. Candidate screenshots are in `docs/week9/`, but verify each against the rubric before counting it. The student's own measurements and signed summary belong in `DECISIONS.md`; personal label/trainer-code evidence and the recording must be captured by the student and are not claimed as completed here.

@@ -12,16 +12,17 @@ namespace ApexPost.Branch.ViewModels;
 
 public partial class ScannerViewModel : ObservableObject, IQueryAttributable
 {
+    [NotifyPropertyChangedFor(nameof(IsBagMode))]
     [ObservableProperty] public partial string Purpose { get; set; } = "find";
     [ObservableProperty] public partial string ManualTrackingNumber { get; set; } = string.Empty;
     [ObservableProperty] public partial string StatusMessage { get; set; } = "Point the camera at a shipment barcode";
     [ObservableProperty] public partial bool TorchEnabled { get; set; }
     [ObservableProperty] public partial bool IsProcessing { get; set; }
     [ObservableProperty] public partial int BagCount { get; set; }
+    [ObservableProperty] public partial Color FeedbackColor { get; set; } = Color.FromArgb("#25824A");
 
     public bool CameraSupported => App.DeviceFeatures.IsCameraSupported;
     public bool IsBagMode => Purpose == "bag";
-    partial void OnPurposeChanged(string value) => OnPropertyChanged(nameof(IsBagMode));
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -29,8 +30,12 @@ public partial class ScannerViewModel : ObservableObject, IQueryAttributable
         if (query.TryGetValue("bagCount", out value) && int.TryParse(value.ToString(), out var count)) { BagCount = count; }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(CanExecute = nameof(CanManualScan), AllowConcurrentExecutions = false)]
     private Task ManualScanAsync() => ProcessScanAsync(ManualTrackingNumber);
+
+    private bool CanManualScan => Regex.IsMatch(ManualTrackingNumber?.Trim() ?? string.Empty, "^APX-[0-9]{8}$", RegexOptions.CultureInvariant);
+
+    partial void OnManualTrackingNumberChanged(string value) => ManualScanCommand.NotifyCanExecuteChanged();
 
     public async Task ProcessScanAsync(string? value)
     {
@@ -49,12 +54,17 @@ public partial class ScannerViewModel : ObservableObject, IQueryAttributable
             try
             {
                 await App.DataService.GetShipmentAsync(trackingNumber);
+                FeedbackColor = Color.FromArgb("#25824A");
+                StatusMessage = $"✓ Found {trackingNumber}";
                 App.DeviceFeatures.ProvideScanFeedback(true);
                 await Shell.Current.GoToAsync($"shipment-details?trackingNumber={Uri.EscapeDataString(trackingNumber)}");
             }
             catch (AppApiException ex) when (ex.StatusCode == 404)
             {
-                var create = await Shell.Current.CurrentPage.DisplayAlertAsync("Shipment not found", $"Create shipment {trackingNumber}?", "Create shipment", "Cancel");
+                FeedbackColor = Color.FromArgb("#B3261E");
+                StatusMessage = $"⚠ Shipment not found: {trackingNumber}";
+                App.DeviceFeatures.ProvideScanFeedback(false);
+                var create = await App.UserInteraction.DisplayAlertAsync("Shipment not found", $"Create shipment {trackingNumber}?", "Create shipment", "Cancel");
                 if (create) { await Shell.Current.GoToAsync($"shipment-edit?trackingNumber={Uri.EscapeDataString(trackingNumber)}"); }
             }
             catch (AppApiException ex) when (ex.StatusCode == 401)
@@ -94,7 +104,7 @@ public partial class IntakeViewModel : ObservableObject, IQueryAttributable
     {
         try
         {
-            var path = await App.DeviceFeatures.CapturePhotoAsync(Shell.Current.CurrentPage);
+            var path = await App.DeviceFeatures.CapturePhotoAsync();
             if (path is not null)
             {
                 if (PhotoPath is not null && File.Exists(PhotoPath)) { File.Delete(PhotoPath); }
@@ -117,7 +127,7 @@ public partial class IntakeViewModel : ObservableObject, IQueryAttributable
     {
         try
         {
-            ReceivedLocation = await App.DeviceFeatures.GetCurrentLocationAsync(Shell.Current.CurrentPage);
+            ReceivedLocation = await App.DeviceFeatures.GetCurrentLocationAsync();
             LocationText = ReceivedLocation is null ? "Location not recorded" : string.Format(CultureInfo.CurrentCulture,
                 "{0:0.0000}° {1}, {2:0.0000}° {3} · ±{4:0} m · {5:t}", Math.Abs(ReceivedLocation.Latitude), ReceivedLocation.Latitude >= 0 ? "N" : "S",
                 Math.Abs(ReceivedLocation.Longitude), ReceivedLocation.Longitude >= 0 ? "E" : "W", ReceivedLocation.Accuracy ?? 0, ReceivedLocation.Timestamp.LocalDateTime);
@@ -155,6 +165,9 @@ public partial class IntakeViewModel : ObservableObject, IQueryAttributable
 public partial class DispatchBagViewModel : ObservableObject, IQueryAttributable
 {
     private readonly HashSet<string> _trackingNumbers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
+    private bool _sessionExpired;
+    [NotifyPropertyChangedFor(nameof(ItemCount), nameof(CountColor))]
     [ObservableProperty] public partial ObservableCollection<ShipmentModel> Items { get; set; } = [];
     [ObservableProperty] public partial ObservableCollection<DispatchBagGroup> Groups { get; set; } = [];
     [ObservableProperty] public partial int BagLimit { get; set; } = LoadBagLimit();
@@ -169,11 +182,24 @@ public partial class DispatchBagViewModel : ObservableObject, IQueryAttributable
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("scanResult", out var value)) { _ = AddShipmentAsync(value.ToString()); }
+        if (query.TryGetValue("scanResult", out var value)) { _ = HandleScanResultAsync(value.ToString()); }
     }
 
-    [RelayCommand]
+    private async Task HandleScanResultAsync(string? value)
+    {
+        await AddShipmentAsync(value);
+        if (!_sessionExpired && Items.Count < BagLimit)
+        {
+            await Shell.Current.GoToAsync($"scanner?purpose=bag&bagCount={Items.Count}");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanScan), AllowConcurrentExecutions = false)]
     private Task ScanAsync() => Shell.Current.GoToAsync($"scanner?purpose=bag&bagCount={Items.Count}");
+
+    private bool CanScan => !IsBusy && Items.Count < BagLimit;
+
+    partial void OnIsBusyChanged(bool value) => ScanCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task AddManualAsync(string? trackingNumber) => await AddShipmentAsync(trackingNumber);
@@ -193,12 +219,19 @@ public partial class DispatchBagViewModel : ObservableObject, IQueryAttributable
             Groups = [new DispatchBagGroup($"Scanned shipments ({Items.Count})", Items)];
             OnPropertyChanged(nameof(ItemCount));
             OnPropertyChanged(nameof(CountColor));
+            ScanCommand.NotifyCanExecuteChanged();
             FeedbackColor = Color.FromArgb("#25824A");
-            StatusMessage = $"✓ Added {number} · {ItemCount} of {BagLimit}";
+            StatusMessage = Items.Count == BagLimit
+                ? $"Bag full · {ItemCount} of {BagLimit} shipments added."
+                : $"✓ Added {number} · {ItemCount} of {BagLimit}";
             App.DeviceFeatures.ProvideScanFeedback(true);
         }
         catch (AppApiException ex) when (ex.StatusCode == 404) { Reject($"Unknown shipment rejected: {number}"); }
-        catch (AppApiException ex) when (ex.StatusCode == 401) { await MainThread.InvokeOnMainThreadAsync(() => App.SetRootPage(new LoginPage("Session expired"))); }
+        catch (AppApiException ex) when (ex.StatusCode == 401)
+        {
+            _sessionExpired = true;
+            await MainThread.InvokeOnMainThreadAsync(() => App.SetRootPage(new LoginPage("Session expired")));
+        }
         catch (AppApiException ex) { StatusMessage = ex.Message; }
         finally { IsBusy = false; }
     }
@@ -207,7 +240,7 @@ public partial class DispatchBagViewModel : ObservableObject, IQueryAttributable
     private async Task CloseBagAsync()
     {
         if (Items.Count == 0) { StatusMessage = "Scan at least one shipment before closing the bag."; return; }
-        var bag = new DispatchBag { Items = Items.ToList(), Limit = BagLimit, EndedAt = DateTimeOffset.Now };
+        var bag = new DispatchBag { StartedAt = _startedAt, Items = Items.ToList(), Limit = BagLimit, EndedAt = DateTimeOffset.Now };
         await Shell.Current.GoToAsync("bag-summary", new ShellNavigationQueryParameters { ["bag"] = bag });
     }
 
@@ -256,6 +289,16 @@ public partial class CsvImportViewModel : ObservableObject
     [ObservableProperty] public partial bool IsBusy { get; set; }
     [ObservableProperty] public partial int ImportedCount { get; set; }
 
+    private bool CanImport => !IsBusy && Groups.SelectMany(group => group).Any(row => row.State == "Valid");
+
+    partial void OnGroupsChanged(ObservableCollection<CsvImportGroup> value) => ImportCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        ImportCommand.NotifyCanExecuteChanged();
+        CancelImportCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickCsvAsync()
     {
@@ -277,7 +320,7 @@ public partial class CsvImportViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException) { Message = $"CSV could not be opened: {ex.Message}"; }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(CanExecute = nameof(CanImport), AllowConcurrentExecutions = false)]
     private async Task ImportAsync(CancellationToken cancellationToken)
     {
         var candidates = Groups.SelectMany(group => group).Where(row => row.State == "Valid").ToList();
@@ -328,7 +371,13 @@ public partial class CsvImportViewModel : ObservableObject
         var headers = ParseLine(lines[0]).Select(header => header.Trim()).ToArray();
         var required = new[] { "TrackingNumber", "Weight", "RecipientName", "RecipientPhone", "RecipientAddress", "RecipientCity" };
         var indices = required.ToDictionary(name => name, name => Array.FindIndex(headers, header => header.Equals(name, StringComparison.OrdinalIgnoreCase)));
-        if (indices.Any(pair => pair.Value < 0)) { Message = "CSV headers must include: " + string.Join(", ", required); return; }
+        if (indices.Any(pair => pair.Value < 0))
+        {
+            Groups.Clear();
+            ImportCommand.NotifyCanExecuteChanged();
+            Message = "CSV headers must include: " + string.Join(", ", required);
+            return;
+        }
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 1; i < lines.Length && parsed.Count < MaximumRows; i++)
         {
@@ -357,6 +406,7 @@ public partial class CsvImportViewModel : ObservableObject
         Groups.Clear();
         Groups.Add(new CsvImportGroup("Valid", parsed.Where(row => row.State == "Valid")));
         Groups.Add(new CsvImportGroup("Invalid", parsed.Where(row => row.State == "Invalid")));
+        ImportCommand.NotifyCanExecuteChanged();
         Message = lines.Length - 1 > MaximumRows ? $"Preview limited to {MaximumRows} rows." : $"Loaded {parsed.Count} rows. Invalid rows are skipped; import continues after API errors.";
     }
 
@@ -368,6 +418,7 @@ public partial class CsvImportViewModel : ObservableObject
             new("Valid and imported", rows.Where(row => row.State is "Valid" or "Imported")),
             new("Invalid and API errors", rows.Where(row => row.State is "Invalid" or "Error"))
         };
+        ImportCommand.NotifyCanExecuteChanged();
     }
 
     private static List<string> ParseLine(string line)
@@ -386,7 +437,7 @@ public partial class CsvImportViewModel : ObservableObject
         return result;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsBusy))]
     private void CancelImport() => ImportCommand.Cancel();
 }
 
@@ -410,7 +461,7 @@ public partial class BranchFinderViewModel : ObservableObject
                 Message = "Location is not available on this device. Showing branches without distance.";
                 return;
             }
-            var current = await App.DeviceFeatures.GetCurrentLocationAsync(Shell.Current.CurrentPage);
+            var current = await App.DeviceFeatures.GetCurrentLocationAsync();
             if (current is null)
             {
                 Branches = new ObservableCollection<BranchLocation>(locations);
@@ -437,7 +488,7 @@ public partial class BranchFinderViewModel : ObservableObject
     private Task ShowDetailsAsync(BranchLocation? branch)
     {
         if (branch is null) { return Task.CompletedTask; }
-        return Shell.Current.CurrentPage.DisplayAlertAsync(branch.Name, $"{branch.City}\n{branch.Address}\n{(branch.DistanceMeters is null ? "Distance unavailable" : $"{branch.DistanceMeters:0} m")}", "Close");
+        return App.UserInteraction.DisplayAlertAsync(branch.Name, $"{branch.City}\n{branch.Address}\n{(branch.DistanceMeters is null ? "Distance unavailable" : $"{branch.DistanceMeters:0} m")}", "Close");
     }
 }
 
