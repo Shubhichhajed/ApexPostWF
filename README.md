@@ -1,5 +1,7 @@
 # ApexPost Logistics Platform
 
+Repository: [Shubhichhajed/apexpostwf](https://github.com/Shubhichhajed/apexpostwf)
+
 .NET 10 / C# 14 solution for the ApexPost course project. Weeks 2–3 built the counter platform (MVC + SQL Server/EF Core 10). Week 4 adds the courier flow: **offline store → REST API → courier client**.
 
 | Project | What it is |
@@ -320,4 +322,4 @@ dotnet build src/ApexPost.Branch/ApexPost.Branch.csproj -f net10.0-android36.0
 
 Week 9 adds the route-based scanner, local counter intake photo/GPS records, dispatch bags, ZXing-generated labels, CSV import, nearest-branch finder, and a FileSaver end-of-day report. Android requests camera/location access when needed. Windows uses manual scanning, optional-photo intake, a branch list without distances, and the system file picker/save dialog. The only added packages are `CommunityToolkit.Mvvm`, `CommunityToolkit.Maui`, and `ZXing.Net.Maui.Controls`.
 
-See [WEEK9-DESIGN.md](WEEK9-DESIGN.md) for routes, Toolkit migration, device fallbacks and API gaps; see [AI-USAGE-WEEK9.md](AI-USAGE-WEEK9.md) for the AI note. `samples/shipments.csv` has valid and invalid rows. `APX-10000001` is a duplicate candidate from repository test examples, not a verified live API conflict; confirm/replace it against the submission API. The student's own measurements and signed summary belong in `DECISIONS.md`; Android screenshots, personal label/trainer-code evidence and recording must be captured on the student's device and are not claimed as completed here.
+See [WEEK9-DESIGN.md](WEEK9-DESIGN.md) for routes, Toolkit migration, device fallbacks, API gaps, and the current screenshot inventory; see [AI-USAGE-WEEK9.md](AI-USAGE-WEEK9.md) for the AI note. `samples/shipments.csv` has valid and invalid rows. `APX-10000001` is a duplicate candidate from repository test examples, not a verified live API conflict; confirm/replace it against the submission API. Candidate screenshots are in `docs/week9/`, but verify each against the rubric before counting it. The student's own measurements and signed summary belong in `DECISIONS.md`; personal label/trainer-code evidence and the recording must be captured by the student and are not claimed as completed here.

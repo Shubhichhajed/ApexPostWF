@@ -8,6 +8,7 @@ public partial class App : Application
     public static LocalOperationsStore OperationsStore { get; } = new();
     public static DeviceFeaturesService DeviceFeatures { get; } = new();
     public static BranchCatalogService BranchCatalog { get; } = new();
+    public static UserInteractionService UserInteraction { get; } = new();
 
     public App()
     {
