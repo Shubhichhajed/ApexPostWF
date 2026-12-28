@@ -12,16 +12,17 @@ namespace ApexPost.Branch.ViewModels;
 
 public partial class ScannerViewModel : ObservableObject, IQueryAttributable
 {
+    [NotifyPropertyChangedFor(nameof(IsBagMode))]
     [ObservableProperty] public partial string Purpose { get; set; } = "find";
     [ObservableProperty] public partial string ManualTrackingNumber { get; set; } = string.Empty;
     [ObservableProperty] public partial string StatusMessage { get; set; } = "Point the camera at a shipment barcode";
     [ObservableProperty] public partial bool TorchEnabled { get; set; }
     [ObservableProperty] public partial bool IsProcessing { get; set; }
     [ObservableProperty] public partial int BagCount { get; set; }
+    [ObservableProperty] public partial Color FeedbackColor { get; set; } = Color.FromArgb("#25824A");
 
     public bool CameraSupported => App.DeviceFeatures.IsCameraSupported;
     public bool IsBagMode => Purpose == "bag";
-    partial void OnPurposeChanged(string value) => OnPropertyChanged(nameof(IsBagMode));
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -53,11 +54,16 @@ public partial class ScannerViewModel : ObservableObject, IQueryAttributable
             try
             {
                 await App.DataService.GetShipmentAsync(trackingNumber);
+                FeedbackColor = Color.FromArgb("#25824A");
+                StatusMessage = $"✓ Found {trackingNumber}";
                 App.DeviceFeatures.ProvideScanFeedback(true);
                 await Shell.Current.GoToAsync($"shipment-details?trackingNumber={Uri.EscapeDataString(trackingNumber)}");
             }
             catch (AppApiException ex) when (ex.StatusCode == 404)
             {
+                FeedbackColor = Color.FromArgb("#B3261E");
+                StatusMessage = $"⚠ Shipment not found: {trackingNumber}";
+                App.DeviceFeatures.ProvideScanFeedback(false);
                 var create = await App.UserInteraction.DisplayAlertAsync("Shipment not found", $"Create shipment {trackingNumber}?", "Create shipment", "Cancel");
                 if (create) { await Shell.Current.GoToAsync($"shipment-edit?trackingNumber={Uri.EscapeDataString(trackingNumber)}"); }
             }
@@ -161,6 +167,7 @@ public partial class DispatchBagViewModel : ObservableObject, IQueryAttributable
     private readonly HashSet<string> _trackingNumbers = new(StringComparer.OrdinalIgnoreCase);
     private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
     private bool _sessionExpired;
+    [NotifyPropertyChangedFor(nameof(ItemCount), nameof(CountColor))]
     [ObservableProperty] public partial ObservableCollection<ShipmentModel> Items { get; set; } = [];
     [ObservableProperty] public partial ObservableCollection<DispatchBagGroup> Groups { get; set; } = [];
     [ObservableProperty] public partial int BagLimit { get; set; } = LoadBagLimit();
