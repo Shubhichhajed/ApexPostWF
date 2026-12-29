@@ -68,17 +68,19 @@ Permission denial shows an explanation and an Open settings action. Device/API e
 
 ## Week 9 evidence inventory
 
-The following nine PNG files are now present in `docs/week9/`. The filename suggests the likely subject; check each image against the exact rubric scenario before counting it as evidence. A file's presence alone does not verify its screen contents, theme, permission state, or that it was captured from the required device.
+At the latest local audit, `docs/week9/` contains 28 image files with varied names, including `uc1-create-shipmen.png`, `uc1-found-details.png`, `uc2-intake-light-location.png`, `uc5-import-progress.png`, `d1-decode-1.jpg`, `d1-decode-2.jpg`, `d2-photo-1600.jpg`, several Windows/theme captures, and two files whose names suggest handwritten evidence. Names indicate intended subjects, not verified contents; check each against the rubric and confirm device/theme/permission state before counting it.
 
-| Attached candidate | Likely subject from filename | Evidence still to confirm |
+| Rubric evidence area | Current evidence by filename | Still verify or capture |
 |---|---|---|
-| [`scan-review.png`](docs/week9/scan-review.png), [`scan-review-2.png`](docs/week9/scan-review-2.png), [`scan-preview-utc.png`](docs/week9/scan-preview-utc.png) | Scanner/scan screens | Confirm preview, successful existing-shipment lookup, and create-shipment offer are all represented; capture both themes if not shown. |
-| [`location-gps.png`](docs/week9/location-gps.png) | GPS/location | Confirm whether this shows the requested location fix and/or nearest-branch list; the UC6 sorted list still needs explicit evidence if absent. |
-| [`file-picker.png`](docs/week9/file-picker.png), [`file-pick.png`](docs/week9/file-pick.png) | File picker | These do not by filename establish CSV preview, import progress, row-level API errors, or saved report file. |
-| [`end-day-report.png`](docs/week9/end-day-report.png) | End-of-day report | Confirm the condition summary and separately capture the saved-file result if absent. |
-| [`display.png`](docs/week9/display.png) | Display/settings | Confirm System, Light, and Dark choices are all demonstrated. |
-| [`crud.png`](docs/week9/crud.png) | CRUD screen | Confirm which rubric use case it supports before counting it. |
+| UC1 scan | `uc1-create-shipmen.png`, `uc1-found-details.png`, plus older scan captures | Confirm scanner preview, found shipment, create flow, both required themes, and personal printed-label scan. |
+| UC2 intake | `uc2-intake-light-location.png`, `decisions-handwritten-intake.jpg` | Confirm photo, selected condition, GPS accuracy/time, saved details record, and that the summary photo was captured through UC2 if required. |
+| UC3 dispatch bag | No clearly named bag capture found | Several accepted scans, duplicate feedback, and bag summary. |
+| UC4 label | No clearly named label capture found | QR + Code 128 at readable size, then the personal label scanned by UC1. |
+| UC5 CSV | `uc5-import-progress.png`, `file-picker.png`, `file-pick.png` | Valid/invalid grouped preview, row-level API 400/409 result, completion/cancel outcome. |
+| UC6 finder / UC7 report | `location-gps.png`, `end-day-report.png` | Confirm sorted distances, report condition counts, and the saved-file result. |
+| Themes, permissions, Windows | `display.png`, `DarkThemeWindows.png`, `Windows1.png`–`Windows8.png`, other Windows-themed captures | Verify System/Light/Dark selection, denied/Open Settings messages, and the fallback for each device feature. |
+| Personal evidence | `d1-decode-1.jpg`, `d1-decode-2.jpg`, `d2-photo-1600.jpg`, `handwritten-desicion.jpeg` | Confirm these genuinely show the required tests and identify the personal trainer-code scan; filenames alone do not prove this. |
 
-Still explicitly needed unless the attached captures prove otherwise: UC2 intake photo/condition/location and shipment-details record; UC3 several accepted scans, duplicate rejection and bag summary; UC4 QR and Code 128 label; UC5 valid/invalid CSV preview, import progress and API errors; UC6 sorted branch list; denied-permission/Open Settings states; Windows fallbacks; and light/dark coverage for the requested workflows. The personal printed-label scan, signed handwritten D1–D8 page photographed through intake, trainer-code scan, and 60–90 second recording must be captured by the student.
+No screen-recording video was found in `docs/week9/` at audit time. The lab asks for one 60–90 second capture of scan → details → intake photo/GPS → back to details → three bag scans → summary. The required filename `decisions-handwritten.jpg` is also absent; similarly named files exist, but verify the trainer's accepted format and the content before renaming or submitting them.
 
-`DECISIONS.md` is intentionally the student's own work and still contains `TO MEASURE`, `TO VERIFY`, and `TO FILL` entries. Replace those only with your actual device observations, measurements, and test environment; do not treat these candidate screenshots as measurements. Confirm that the sample candidate duplicate returns 409 against the submission API.
+`DECISIONS.md` measurements and claims are not assessed here, per the user's report that the trainer permits excluding that file. Confirm directly whether this waiver also changes the separate personal-summary evidence requirement. A sample duplicate tracking number is only a candidate until the target API returns 409.
